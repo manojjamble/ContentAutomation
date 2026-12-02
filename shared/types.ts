@@ -37,6 +37,7 @@ export interface Channel {
   visual_style: string;
   default_video_type: VideoType;
   posting_schedule: string;
+  tts_voice: string; // edge-tts voice name; '' = default for the language
   created_at: string;
 }
 
@@ -281,6 +282,10 @@ export interface Settings {
   runner: RunnerKind;
   model: string; // '' = agent/CLI default
   maxTurns: number; // 0 = no limit flag
+  ttsProvider: 'edge' | 'silent';
+  ttsRate: string; // edge-tts rate, e.g. "+0%", "+10%"
+  captionProvider: 'auto' | 'whisper' | 'estimate'; // auto = whisper, falling back to estimate
+  whisperModel: string; // faster-whisper model: tiny | base | small | medium | large-v3
 }
 
 export interface ApiError {

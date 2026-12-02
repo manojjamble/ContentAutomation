@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { VIDEO_FORMATS, VIDEO_STATUSES, VIDEO_TYPES, type VideoDetail } from '../../../shared/types.ts';
 import { api, errorMessage } from '../api.ts';
 import { AssetsPanel } from '../components/AssetsPanel.tsx';
+import { OutputPanel } from '../components/OutputPanel.tsx';
 import { JobActions, JobLog, StatusBadge } from '../components/JobBits.tsx';
 import { HUMAN_GATES, STATUS_LABEL } from '../components/PipelineBoard.tsx';
 import { ScriptPanel } from '../components/ScriptPanel.tsx';
@@ -46,7 +47,7 @@ function ActionPanel({ video }: { video: VideoDetail }) {
   const lastFailed = !job && video.jobs[0]?.status === 'failed' ? video.jobs[0] : null;
   const next = video.actions.filter((a) => a.kind === 'next');
   const reruns = video.actions.filter((a) => a.kind === 'rerun');
-  const hasScriptAction = video.actions.some((a) => a.phase === 'script');
+  const hasScriptAction = video.actions.some((a) => a.phase === 'script' && (a.kind === 'next' || video.status === 'SCRIPTED' || video.status === 'SCRIPT_APPROVED'));
 
   return (
     <section className="card space-y-3">
@@ -171,6 +172,7 @@ export function VideoPage() {
 
       <Stepper video={video} />
       <ActionPanel video={video} />
+      <OutputPanel video={video} />
       <AssetsPanel video={video} />
       <ScriptPanel video={video} />
 

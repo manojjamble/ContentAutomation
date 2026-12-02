@@ -9,6 +9,10 @@ export const settingsPatchSchema = z
     runner: z.enum(RUNNER_KINDS),
     model: z.string().max(100),
     maxTurns: z.number().int().min(0).max(200),
+    ttsProvider: z.enum(['edge', 'silent']),
+    ttsRate: z.string().regex(/^[+-]\d{1,3}%$/, 'like +0% or +10%'),
+    captionProvider: z.enum(['auto', 'whisper', 'estimate']),
+    whisperModel: z.enum(['tiny', 'base', 'small', 'medium', 'large-v3']),
   })
   .partial();
 
@@ -22,6 +26,10 @@ export class SettingsStore {
       runner: (RUNNER_KINDS as readonly string[]).includes(config.agentRunner) ? (config.agentRunner as Settings['runner']) : 'cli',
       model: config.agentModel,
       maxTurns: config.agentMaxTurns,
+      ttsProvider: process.env.TTS_PROVIDER === 'silent' ? 'silent' : 'edge',
+      ttsRate: '+0%',
+      captionProvider: 'auto',
+      whisperModel: 'base',
     };
   }
 

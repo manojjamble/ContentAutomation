@@ -15,6 +15,7 @@ export const SEED_CHANNELS: ChannelInputParsed[] = [
       '- Painterly, warm sepia palette with deep teal accents\n- Slow Ken Burns moves on illustrations\n- Bold serif captions, max 5 words per line',
     default_video_type: 'image-voice',
     posting_schedule: 'Mon/Wed/Fri 18:00',
+    tts_voice: '',
   },
   {
     slug: 'byte-sized-ai',
@@ -28,6 +29,7 @@ export const SEED_CHANNELS: ChannelInputParsed[] = [
       '- Dark UI, neon green + white\n- Animated diagrams and code snippets\n- Monospace captions',
     default_video_type: 'remotion-only',
     posting_schedule: 'Tue/Thu 16:00',
+    tts_voice: 'en-US-AndrewNeural',
   },
   {
     slug: 'nani-ki-kahaniyan',
@@ -41,6 +43,7 @@ export const SEED_CHANNELS: ChannelInputParsed[] = [
       '- Soft 3D animated look, pastel colours\n- Recurring character: Nani (70s, round glasses, maroon shawl)\n- Large rounded captions',
     default_video_type: 'character-speaking',
     posting_schedule: 'Daily 10:00',
+    tts_voice: 'hi-IN-SwaraNeural',
   },
 ];
 

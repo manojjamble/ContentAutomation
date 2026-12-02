@@ -85,4 +85,8 @@ export const migrations: string[] = [
   ALTER TABLE artifacts ADD COLUMN rejected INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE artifacts ADD COLUMN notes TEXT;
   `,
+  // 004 — per-channel TTS voice ('' = default for the channel language)
+  `
+  ALTER TABLE channels ADD COLUMN tts_voice TEXT NOT NULL DEFAULT '';
+  `,
 ];

@@ -19,6 +19,8 @@ export interface JobContext {
 export interface PhaseHandler {
   phase: string;
   agent: string;
+  /** false for code-only phases (TTS, captions) that never call the agent runner. */
+  usesRunner?: boolean;
   execute(ctx: JobContext): Promise<{ result?: unknown; costUsd?: number }>;
 }
 
@@ -129,7 +131,11 @@ export class JobQueue {
       try {
         if (!handler) throw new Error(`Unknown phase: ${job.phase}`);
         const runner = this.o.runner();
-        emit({ type: 'log', level: 'info', message: `Started ${job.agent} via ${runner.kind} runner` });
+        emit({
+          type: 'log',
+          level: 'info',
+          message: handler.usesRunner === false ? `Started ${job.phase}` : `Started ${job.agent} via ${runner.kind} runner`,
+        });
         const out = await handler.execute({ job, signal: ac.signal, runner, emit, logRaw, enqueue: (spec) => this.enqueue(spec) });
         if (ac.signal.aborted) throw new Error('Cancelled');
         final = repo.finish(job.id, 'succeeded', { result: out.result, costUsd: out.costUsd });

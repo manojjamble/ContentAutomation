@@ -2,6 +2,13 @@
 
 Local dashboard that orchestrates Claude Code agents to produce short/long videos for YouTube, Instagram and Facebook — with human gates for script approval and Veo/Flow assets.
 
+## Requirements
+
+- Node.js 20+, and [Claude Code](https://code.claude.com) installed and logged in (`claude`)
+- `ffmpeg` + `ffprobe` on PATH
+- Python 3 with `pip install edge-tts faster-whisper` (voice + exact caption timing; Whisper downloads its model on first use)
+- Remotion downloads a headless Chrome on the first render (or set `REMOTION_BROWSER`)
+
 ## Quick start
 
 ```bash
@@ -21,4 +28,6 @@ On first run the database (`data/channelops.db`) is created and seeded with 3 de
 - [x] M2 Runner — AgentRunner (CLI / SDK / mock), job queue with concurrency limit, topic-researcher, live SSE logs, retry/cancel, Settings
 - [x] M3 Pipeline — state machine, pick topic → video, script-writer + auto originality review, approve/reject with notes, versioned artifacts, Kanban + video page
 - [x] M4 Assets — asset-prompt-writer with channel style sheet, copy-ready prompts, drag-drop + watched inbox with validation, WAITING_ASSETS gate
-- [ ] M5 First renderer · [ ] M6 Renderers · [ ] M7 Polish
+- [x] M5 First renderer — remotion-only: TTS voice → Whisper captions → remotion-composer scene specs → Remotion render → mp4 with loudness-normalised voice
+- [ ] M6 More renderers
+- [ ] M7 Polish

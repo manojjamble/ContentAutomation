@@ -19,11 +19,13 @@
 │   │   ├── runner/            # M2: AgentRunner interface, SDK + CLI implementations, job queue
 │   │   ├── pipeline/          # M3: state machine, phase definitions
 │   │   ├── assets/            # M4: asset validation + inbox (chokidar watcher)
+│   │   ├── media/             # M5: ffmpeg, TTS providers, captions (Whisper), Remotion render service
 │   │   └── phases/            # PhaseHandlers: research, script, review, asset_prompts
 │   └── test/                  # vitest
 ├── web/                       # React + Vite + Tailwind 4 + TanStack Query
 │   └── src/{pages,components,api.ts}
 ├── renderers/<type>/          # video-type renderers: plan() (M4), assemble() (M5+)
+├── renderers/remotion/        # shared Remotion project (Root, captions, types) — `npx remotion studio renderers/remotion/index.ts`
 ├── plugins/<name>/            # later: phase plugins discovered at startup
 └── data/                      # gitignored: SQLite DB + generated work
     └── channels/<slug>/videos/<video-id>/{research,script,assets/inbox,assets/ready,voice,render,publish}/

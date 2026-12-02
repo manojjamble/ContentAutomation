@@ -54,7 +54,7 @@ describe('M3 pipeline: topic → script → review → approval', () => {
     for (const sub of ['script', 'assets/inbox', 'assets/ready', 'publish']) expect(fs.existsSync(path.join(vdir, sub))).toBe(true);
 
     // Gate: can't approve before a script exists; unimplemented phases → 501
-    expect((await post(`/api/videos/${video.id}/phases/voice/run`)).statusCode).toBe(501);
+    expect((await post(`/api/videos/${video.id}/phases/qa/run`)).statusCode).toBe(501);
     expect((await post(`/api/videos/${video.id}/phases/asset_prompts/run`)).statusCode).toBe(409); // needs approved script
 
     // Script v1 → auto originality review (mock fails v1)

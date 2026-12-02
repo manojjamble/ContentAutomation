@@ -16,6 +16,7 @@ import { VIDEO_SUBDIRS } from '../paths.ts';
 import type { ArtifactRepo } from '../repos/artifacts.ts';
 import type { ChannelRepo } from '../repos/channels.ts';
 import type { VideoRepo } from '../repos/videos.ts';
+import { getRenderer } from '../../../renderers/index.ts';
 import { actionsFor, applyHumanAction, canRunPhase, gateFor, getPhase, TransitionError } from './stateMachine.ts';
 
 export const createVideoSchema = z
@@ -103,7 +104,7 @@ export class PipelineService {
       artifacts: this.d.artifacts.list(id),
       jobs: this.d.jobs.list({ videoId: id, limit: 50 }),
       activeJob: this.d.jobs.activeForVideo(id) ?? null,
-      actions: actionsFor(v.status, this.d.implementedPhases),
+      actions: actionsFor(v.status, this.implementedFor(v.video_type)),
       gate: this.gate(v.id, v.status),
     };
   }
@@ -112,10 +113,11 @@ export class PipelineService {
     const v = this.d.videos.get(videoId);
     if (!v) throw httpError(404, 'Video not found');
     if (!getPhase(phase)) throw httpError(404, `Unknown phase: ${phase}`);
-    if (!this.d.implementedPhases.has(phase)) throw httpError(501, `Phase "${phase}" is not implemented yet`);
+    if (!this.implementedFor(v.video_type).has(phase)) throw httpError(501, `Phase "${phase}" is not implemented yet for ${v.video_type}`);
     if (!canRunPhase(phase, v.status).ok) throw new TransitionError(`Can't run ${phase} while video is ${v.status}`);
     this.assertIdle(videoId);
-    return this.d.queue().enqueue({ phase, videoId, channelId: v.channel_id, input });
+    const agent = phase === 'assemble' ? getRenderer(v.video_type).assemblerAgent : undefined;
+    return this.d.queue().enqueue({ phase, videoId, channelId: v.channel_id, input, agent });
   }
 
   rerunReview(videoId: string): Job {
@@ -171,6 +173,13 @@ export class PipelineService {
     if (!job.video_id) return;
     const active = this.d.jobs.activeForVideo(job.video_id);
     this.d.videos.update(job.video_id, { current_phase: active?.phase ?? null });
+  }
+
+  /** Registered phases, minus assembly for video types whose renderer can't assemble yet. */
+  private implementedFor(type: VideoDetail['video_type']): Set<string> {
+    const set = new Set(this.d.implementedPhases);
+    if (!getRenderer(type).assemble) set.delete('assemble');
+    return set;
   }
 
   private gate(videoId: string, status: VideoDetail['status']) {

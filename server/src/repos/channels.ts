@@ -16,6 +16,7 @@ export const channelInputSchema = z.object({
   visual_style: z.string().max(20000).default(''),
   default_video_type: z.enum(VIDEO_TYPES).default('image-voice'),
   posting_schedule: z.string().max(500).default(''),
+  tts_voice: z.string().max(100).regex(/^[A-Za-z0-9-]*$/, 'voice name like en-US-AndrewNeural').default(''),
 });
 export const channelPatchSchema = channelInputSchema.partial();
 export type ChannelInputParsed = z.infer<typeof channelInputSchema>;
@@ -56,8 +57,8 @@ export class ChannelRepo {
   create(input: ChannelInputParsed): Channel {
     const info = this.db
       .prepare(
-        `INSERT INTO channels (slug, name, niche, language, platforms, brand_voice, visual_style, default_video_type, posting_schedule)
-         VALUES (@slug, @name, @niche, @language, @platforms, @brand_voice, @visual_style, @default_video_type, @posting_schedule)`,
+        `INSERT INTO channels (slug, name, niche, language, platforms, brand_voice, visual_style, default_video_type, posting_schedule, tts_voice)
+         VALUES (@slug, @name, @niche, @language, @platforms, @brand_voice, @visual_style, @default_video_type, @posting_schedule, @tts_voice)`,
       )
       .run({ ...input, platforms: JSON.stringify(input.platforms) });
     return this.get(Number(info.lastInsertRowid))!;
@@ -71,7 +72,7 @@ export class ChannelRepo {
       .prepare(
         `UPDATE channels SET slug=@slug, name=@name, niche=@niche, language=@language, platforms=@platforms,
            brand_voice=@brand_voice, visual_style=@visual_style, default_video_type=@default_video_type,
-           posting_schedule=@posting_schedule
+           posting_schedule=@posting_schedule, tts_voice=@tts_voice
          WHERE id=@id`,
       )
       .run({
@@ -85,6 +86,7 @@ export class ChannelRepo {
         visual_style: merged.visual_style,
         default_video_type: merged.default_video_type,
         posting_schedule: merged.posting_schedule,
+        tts_voice: merged.tts_voice,
       });
     return this.get(id);
   }

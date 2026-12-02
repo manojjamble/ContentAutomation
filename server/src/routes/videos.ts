@@ -7,13 +7,21 @@ import { updateVideoSchema, type PipelineService } from '../pipeline/service.ts'
 import type { ArtifactRepo } from '../repos/artifacts.ts';
 import type { ChannelRepo } from '../repos/channels.ts';
 import type { VideoRepo } from '../repos/videos.ts';
+import { resolveInside, sendFile } from './sendFile.ts';
 
 const notesSchema = z.object({ notes: z.string().max(5000).optional() });
 const rejectSchema = z.object({ notes: z.string().min(1, 'Say what should change').max(5000) });
 
 export async function videoRoutes(
   app: FastifyInstance,
-  o: { service: PipelineService; videos: VideoRepo; channels: ChannelRepo; artifacts: ArtifactRepo; dataDir?: string },
+  o: {
+    service: PipelineService;
+    videos: VideoRepo;
+    channels: ChannelRepo;
+    artifacts: ArtifactRepo;
+    dataDir?: string;
+    videoDir: (slug: string, videoId: string) => string;
+  },
 ) {
   const { service, videos, channels, artifacts } = o;
   const dataDir = path.resolve(o.dataDir ?? config.dataDir);
@@ -62,6 +70,16 @@ export async function videoRoutes(
   app.post<{ Params: { id: string; aid: string } }>('/api/videos/:id/artifacts/:aid/reject', async (req) =>
     service.rejectArtifact(req.params.id, Number(req.params.aid), rejectSchema.parse(req.body ?? {}).notes),
   );
+
+  /** Any file in the video's folder (voice, captions, renders) — Range-capable; ?download=1 to save. */
+  app.get<{ Params: { id: string; '*': string }; Querystring: { download?: string } }>('/api/videos/:id/files/*', async (req, reply) => {
+    const v = videos.get(req.params.id);
+    const ch = v && channels.get(v.channel_id);
+    if (!v || !ch) return reply.code(404).send({ error: 'Video not found' });
+    const file = resolveInside(o.videoDir(ch.slug, v.id), req.params['*']);
+    if (!file) return reply.code(404).send({ error: 'File not found' });
+    return sendFile(req, reply, file, req.query.download === '1');
+  });
 
   /** File contents of an artifact (JSON parsed, otherwise text). Only files under DATA_DIR are served. */
   app.get<{ Params: { id: string } }>('/api/artifacts/:id/content', async (req, reply) => {

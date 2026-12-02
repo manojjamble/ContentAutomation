@@ -11,6 +11,7 @@ export const emptyChannel: ChannelInput = {
   visual_style: '',
   default_video_type: 'image-voice',
   posting_schedule: '',
+  tts_voice: '',
 };
 
 interface Props {
@@ -47,9 +48,21 @@ export function ChannelForm({ initial, submitLabel, busy, error, onSubmit }: Pro
             required
           />
         </div>
-        <div>
-          <label className="label">Language</label>
-          <input className="input" value={v.language} onChange={(e) => set('language', e.target.value)} />
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="label">Language</label>
+            <input className="input" value={v.language} onChange={(e) => set('language', e.target.value)} />
+          </div>
+          <div>
+            <label className="label">TTS voice</label>
+            <input
+              className="input font-mono"
+              placeholder="auto"
+              title="edge-tts voice, e.g. en-US-AndrewNeural (list: edge-tts --list-voices)"
+              value={v.tts_voice}
+              onChange={(e) => set('tts_voice', e.target.value.trim())}
+            />
+          </div>
         </div>
       </div>
 

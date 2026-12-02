@@ -1,4 +1,5 @@
-import type { RequiredAsset, Script, VideoFormat, VideoType } from '../shared/types.ts';
+import type { Channel, RequiredAsset, Script, Video, VideoFormat, VideoType } from '../shared/types.ts';
+import type { CaptionSegment } from './remotion/types.ts';
 
 export interface PlanContext {
   script: Script;
@@ -9,11 +10,49 @@ export interface PlanContext {
  * A video-type renderer. `plan` decides which human-supplied assets the video needs (M4);
  * `assemble` turns ready assets + voiceover into the final render (added from M5).
  */
+export interface TimelineSlot {
+  n: number; // script scene number
+  startSec: number;
+  durationSec: number;
+  speechSec: number;
+}
+
+/** Everything a renderer needs to assemble; side effects are injected so renderers stay free of server internals. */
+export interface AssembleContext {
+  video: Video;
+  channel: Channel;
+  script: Script;
+  timeline: TimelineSlot[];
+  captions: CaptionSegment[];
+  voiceFile: string;
+  readyDir: string; // human-supplied assets (assets/ready)
+  renderDir: string; // write outputs here
+  channelDir: string; // per-channel persistent files (e.g. theme)
+  version: number; // render version → name outputs *.v{version}.*
+  signal: AbortSignal;
+  log: (level: 'info' | 'warn' | 'error', message: string) => void;
+  /** Run this renderer's assembler agent with a prompt; resolves with its final text. */
+  runAgent: (prompt: string) => Promise<string>;
+  renderComposition: (compositionId: string, props: Record<string, unknown>, out: string) => Promise<void>;
+  muxVoice: (video: string, voice: string, out: string) => Promise<void>;
+}
+
+export interface AssembleResult {
+  videoFile: string;
+  meta: Record<string, unknown>;
+}
+
 export interface Renderer {
   type: VideoType;
   label: string;
   plan(ctx: PlanContext): RequiredAsset[];
+  /** Agent used during assembly (e.g. remotion-composer); omitted = no agent. */
+  assemblerAgent?: string;
+  /** Not every type can assemble yet (later milestones). */
+  assemble?(ctx: AssembleContext): Promise<AssembleResult>;
 }
+
+export const dimensionsFor = (format: VideoFormat) => (format === 'short' ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 });
 
 export const aspectFor = (format: VideoFormat) => (format === 'short' ? '9:16' : '16:9') as RequiredAsset['aspect'];
 export const sceneId = (n: number) => `scene-${String(n).padStart(2, '0')}`;

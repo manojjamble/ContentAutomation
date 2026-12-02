@@ -5,15 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
 import type { AssetInbox } from '../assets/inbox.ts';
 import type { VideoRepo } from '../repos/videos.ts';
-
-const MIME: Record<string, string> = {
-  mp4: 'video/mp4',
-  mov: 'video/quicktime',
-  webm: 'video/webm',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  webp: 'image/webp',
-};
+import { sendFile } from './sendFile.ts';
 
 /** Keep only a plain file name (no directories, no hidden files). */
 export function safeName(name: string): string | null {
@@ -90,18 +82,6 @@ export async function assetRoutes(app: FastifyInstance, o: { inbox: AssetInbox; 
     const name = safeName(req.params.file);
     const file = name && path.join(inbox.dirs(video).ready, name);
     if (!file || !fs.existsSync(file)) return reply.code(404).send({ error: 'Asset not found' });
-    const size = fs.statSync(file).size;
-    const type = MIME[path.extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream';
-    reply.header('accept-ranges', 'bytes').header('content-type', type).header('cache-control', 'no-cache');
-    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
-    if (range) {
-      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
-      const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-      if (start >= size || start > end) return reply.code(416).header('content-range', `bytes */${size}`).send();
-      reply.code(206).header('content-range', `bytes ${start}-${end}/${size}`).header('content-length', end - start + 1);
-      return reply.send(fs.createReadStream(file, { start, end }));
-    }
-    reply.header('content-length', size);
-    return reply.send(fs.createReadStream(file));
+    return sendFile(req, reply, file);
   });
 }

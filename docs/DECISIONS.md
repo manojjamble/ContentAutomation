@@ -74,3 +74,22 @@ Docs checked on 2026-12-02: code.claude.com/docs/en/{cli-reference, agent-sdk/ty
 | 49 | Prompts are written to `assets/prompts.vN.json` + `.md` + numbered copy-ready files `assets/prompts.vN/scene-NN.<veo|flow>.txt`; the dashboard has per-asset and "copy all" buttons. | Spec: numbered files you can copy. |
 | 50 | `asset-prompt-writer`: no tools (same `disallowedTools` pattern), model sonnet; server checks it wrote a prompt for every required id. | Minimal access; fail loudly instead of a silently missing scene. |
 | 51 | Ready assets are served for preview with HTTP Range support; only plain file names inside `assets/ready` are served. | Video seeking in the browser; no path traversal. |
+
+## M5 — First renderer (remotion-only) + TTS + captions
+
+Checked against the installed tools, not memory: `edge-tts --help` (7.4), faster-whisper 1.2 source (`WhisperModel(model, device, compute_type)`, `transcribe(audio, language, word_timestamps)`), Remotion 4.0.548 type definitions (`bundle`, `selectComposition`, `renderMedia`, `makeCancelSignal`).
+
+| # | Decision | Why |
+|---|----------|-----|
+| 52 | **Voice and captions are code steps, not LLM agents** (phase `voice`, shown as `tts` in job lists). `caption-generator` from the spec is implemented as code: Whisper → word timings → grouped, word-highlighted captions burned in by Remotion, plus an `.srt`. | Deterministic, free, and reproducible; an LLM adds nothing to transcription. |
+| 53 | `remotion-composer` **does not write Remotion code**. It returns JSON scene specs from a fixed, tested component library (kinetic, bullets, big_number, bar_chart, code, quote, flow, comparison) + a channel theme. Invalid/missing specs fall back to the scene's on-screen text with a warning. | LLM-written React per video would break renders; specs are validated and still give the agent creative control. |
+| 54 | Theme saved per channel in `data/channels/<slug>/remotion-theme.json` and reused (like the asset style sheet). | Visual consistency across a channel. |
+| 55 | **Timing is voice-driven**: TTS per scene, each scene lasts its speech + 0.4s (min 1.5s); silent scenes keep the planned length. One 48 kHz voice track is built with ffmpeg; captions use the same timeline. | Video always matches narration; no drift. |
+| 56 | Remotion renders a **silent** H.264 mp4; ffmpeg muxes the voice with loudness normalisation (`loudnorm` to −14 LUFS, −1.5 dBTP) and `+faststart`. | Keeps Remotion free of per-video asset serving; audio mixing (music/ducking in M6) stays in ffmpeg. |
+| 57 | The Remotion bundle is built once per server process and reused. `REMOTION_BROWSER` points at an existing headless Chrome; otherwise Remotion downloads its own on first render. | Bundling is the slow part (~10s); offline/cloud machines can use a local browser. |
+| 58 | TTS behind `TtsProvider`: `edge` (default, `edge-tts` CLI) and `silent` (offline placeholder sized like speech, for tests/trying the flow). Voice per channel (`channels.tts_voice`, migration 004) with language defaults (en → en-US-AndrewNeural, hi → hi-IN-SwaraNeural, …). | Pluggable as specified; the Hindi channel gets a Hindi voice. |
+| 59 | Captions setting `auto` (default) = faster-whisper, falling back to **estimated timing** from the script text when Whisper/model isn't available (logged as a warning, shown in the UI). `whisper` = fail instead; `estimate` = never call Whisper. Model default `base`. | The pipeline never blocks on Whisper setup; exact sync once it's installed. |
+| 60 | Renders use system fonts (no Google Fonts at render time). | Renders work offline; add local font files later if a channel needs a specific face. |
+| 61 | Outputs: `voice/v{N}/scene-NN.*`, `voice/voice.vN.wav`, `voice/captions.vN.{json,srt}`, `render/composition.vN.json`, `render/video.vN.mp4`. Artifacts: `voiceover` (timeline in meta), `captions`, `render`. One export per video in its own format (9:16 short / 16:9 long); dual-aspect export comes with ffmpeg-assembler in M6. | Versioned like every other artifact. |
+| 62 | Video files are served from `/api/videos/:id/files/*` (inside the video folder only, Range support, `?download=1`). | Preview + download in the dashboard. |
+| 63 | Remotion licence: free for individuals and small companies (the Remotion licence sets the threshold; check remotion.dev/license if your company grows). | Heads-up, not a code decision. |

@@ -65,6 +65,35 @@ export function SettingsPage() {
             />
           </div>
         </div>
+        <div className="grid gap-4 sm:grid-cols-4">
+          <div>
+            <label className="label">TTS provider</label>
+            <select className="input" value={v.ttsProvider} onChange={(e) => setV({ ...v, ttsProvider: e.target.value as Settings['ttsProvider'] })}>
+              <option value="edge">edge-tts (online voices)</option>
+              <option value="silent">silent placeholder (offline)</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Speech rate</label>
+            <input className="input" value={v.ttsRate} onChange={(e) => setV({ ...v, ttsRate: e.target.value })} placeholder="+0%" />
+          </div>
+          <div>
+            <label className="label">Captions</label>
+            <select className="input" value={v.captionProvider} onChange={(e) => setV({ ...v, captionProvider: e.target.value as Settings['captionProvider'] })}>
+              <option value="auto">Whisper, else estimate</option>
+              <option value="whisper">Whisper only</option>
+              <option value="estimate">Estimate from script</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Whisper model</label>
+            <select className="input" value={v.whisperModel} onChange={(e) => setV({ ...v, whisperModel: e.target.value })}>
+              {['tiny', 'base', 'small', 'medium', 'large-v3'].map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </div>
+        </div>
         <div>
           <label className="label">Agent runner</label>
           <div className="space-y-2">

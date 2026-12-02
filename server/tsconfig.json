@@ -10,7 +10,16 @@
     "verbatimModuleSyntax": false,
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": [
+      "node",
+      "react"
+    ],
+    "jsx": "react-jsx"
   },
-  "include": ["src", "test", "../shared", "../renderers"]
+  "include": [
+    "src",
+    "test",
+    "../shared",
+    "../renderers"
+  ]
 }

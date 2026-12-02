@@ -9,6 +9,11 @@ import { JobRepo } from './jobs/repo.ts';
 import { paths } from './paths.ts';
 import { AssetInbox } from './assets/inbox.ts';
 import { assetPromptsHandler, mockAssetPrompts } from './phases/assetPrompts.ts';
+import { assembleHandler } from './phases/assemble.ts';
+import { voiceHandler } from './phases/voice.ts';
+import { RemotionService, type CompositionRenderer } from './media/remotion.ts';
+import type { TtsProvider } from './media/tts.ts';
+import { mockComposer } from '../../renderers/remotion-only/assemble.ts';
 import { mockReview, reviewHandler } from './phases/review.ts';
 import { assetRoutes } from './routes/assets.ts';
 import { mockScript, scriptHandler } from './phases/script.ts';
@@ -36,6 +41,8 @@ export interface AppOptions {
   videoDir?: (slug: string, videoId: string) => string;
   channelDir?: (slug: string) => string;
   probe?: ConstructorParameters<typeof AssetInbox>[0]['probe'];
+  compositions?: CompositionRenderer; // test override for Remotion
+  tts?: (name: 'edge' | 'silent') => TtsProvider; // test override
   dataDir?: string; // artifact files are only served from under here
   agentsDir?: string;
 }
@@ -67,6 +74,7 @@ export async function buildApp(o: AppOptions) {
       'script-writer': mockScript,
       'originality-reviewer': mockReview,
       'asset-prompt-writer': mockAssetPrompts,
+      'remotion-composer': mockComposer,
     }),
     ...o.runners,
   };
@@ -77,6 +85,16 @@ export async function buildApp(o: AppOptions) {
     scriptHandler({ videos, channels, artifacts, videoDir, ...phaseDeps }),
     reviewHandler({ videos, channels, artifacts, ...phaseDeps }),
     assetPromptsHandler({ videos, channels, artifacts, inbox, videoDir, channelDir: o.channelDir ?? paths.channel, ...phaseDeps }),
+    voiceHandler({ videos, channels, artifacts, videoDir, settings: () => settings.get(), tts: o.tts }),
+    assembleHandler({
+      videos,
+      channels,
+      artifacts,
+      videoDir,
+      channelDir: o.channelDir ?? paths.channel,
+      compositions: o.compositions ?? new RemotionService(),
+      ...phaseDeps,
+    }),
   ];
   // Pipeline phases (from the state machine) that have a handler; 'research'/'review' are side phases.
   const service: PipelineService = new PipelineService({
@@ -119,7 +137,7 @@ export async function buildApp(o: AppOptions) {
   await app.register(channelRoutes, { repo: channels });
   await app.register(jobRoutes, { repo: jobs, queue, bus });
   await app.register(researchRoutes, { channels, jobs, queue });
-  await app.register(videoRoutes, { service, videos, channels, artifacts, dataDir: o.dataDir });
+  await app.register(videoRoutes, { service, videos, channels, artifacts, dataDir: o.dataDir, videoDir });
   await app.register(assetRoutes, { inbox, videos });
   await app.register(settingsRoutes, { store: settings, agentsDir, onChange: () => queue.pump() });
 
