@@ -24,9 +24,15 @@ export class SdkRunner implements AgentRunner {
           abortController,
           agent: agent.name,
           agents: {
-            [agent.name]: { description: agent.description, prompt: agent.prompt, tools: agent.tools, model: agent.model },
+            [agent.name]: {
+              description: agent.description,
+              prompt: agent.prompt,
+              ...(agent.tools.length ? { tools: agent.tools } : {}),
+              ...(agent.disallowedTools.length ? { disallowedTools: agent.disallowedTools } : {}),
+              model: agent.model,
+            },
           },
-          tools: agent.tools,
+          tools: agent.tools, // [] = no built-in tools for the session
           allowedTools: agent.tools,
           permissionMode: 'dontAsk',
           persistSession: false,

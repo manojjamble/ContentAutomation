@@ -28,12 +28,10 @@ export function parseAgentMarkdown(src: string, fallbackName = ''): AgentDef {
       listKey = null;
     }
   }
-  const toolsRaw = fm.tools;
-  const tools = Array.isArray(toolsRaw)
-    ? toolsRaw
-    : typeof toolsRaw === 'string'
-      ? toolsRaw.split(',').map((t) => t.trim()).filter(Boolean)
-      : [];
+  const list = (raw: string | string[] | undefined) =>
+    Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',').map((t) => t.trim()).filter(Boolean) : [];
+  const tools = list(fm.tools);
+  const disallowedTools = list(fm.disallowedTools);
   const name = (fm.name as string) || fallbackName;
   if (!name) throw new Error('Agent file has no name');
   if (!fm.description) throw new Error(`Agent "${name}" has no description`);
@@ -42,6 +40,7 @@ export function parseAgentMarkdown(src: string, fallbackName = ''): AgentDef {
     description: fm.description as string,
     prompt: m[2].trim(),
     tools,
+    disallowedTools,
     model: typeof fm.model === 'string' && fm.model ? fm.model : undefined,
   };
 }

@@ -17,7 +17,10 @@ export class CliRunner implements AgentRunner {
       [agent.name]: {
         description: agent.description,
         prompt: agent.prompt,
-        tools: agent.tools,
+        // An empty `tools` list would mean "all tools" to Claude Code; the session-level `--tools ""`
+        // below is what removes every tool, so only send a non-empty list.
+        ...(agent.tools.length ? { tools: agent.tools } : {}),
+        ...(agent.disallowedTools.length ? { disallowedTools: agent.disallowedTools } : {}),
         ...(agent.model ? { model: agent.model } : {}),
       },
     });

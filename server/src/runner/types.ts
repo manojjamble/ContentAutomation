@@ -6,7 +6,13 @@ export interface AgentDef {
   name: string;
   description: string;
   prompt: string; // markdown body = system prompt
-  tools: string[]; // built-in tool allowlist; [] = no tools
+  /**
+   * Exact built-in tool allowlist ChannelOps grants (`--tools` + `--allowedTools`). [] = no tools.
+   * NOTE: interactive Claude Code treats a missing/empty `tools:` as *all* tools, so tool-less agent
+   * files also list `disallowedTools` for safety outside ChannelOps.
+   */
+  tools: string[];
+  disallowedTools: string[];
   model?: string;
 }
 

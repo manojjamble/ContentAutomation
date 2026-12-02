@@ -9,15 +9,23 @@ import type { AgentDef, RunnerEvent } from '../src/runner/types.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fake = path.join(here, 'fixtures/fake-claude.mjs');
-const agent: AgentDef = { name: 'demo', description: 'Demo', prompt: 'Be brief.', tools: ['WebSearch', 'WebFetch'], model: 'sonnet' };
+const agent: AgentDef = { name: 'demo', description: 'Demo', prompt: 'Be brief.', tools: ['WebSearch', 'WebFetch'], disallowedTools: [], model: 'sonnet' };
 
 describe('agent definitions', () => {
   it('parses comma and list tool syntax', () => {
     const a = parseAgentMarkdown('---\nname: a\ndescription: "Does A"\ntools: Read, Grep\n---\nBody\n');
-    expect(a).toEqual({ name: 'a', description: 'Does A', prompt: 'Body', tools: ['Read', 'Grep'], model: undefined });
+    expect(a).toEqual({ name: 'a', description: 'Does A', prompt: 'Body', tools: ['Read', 'Grep'], disallowedTools: [], model: undefined });
     const b = parseAgentMarkdown('---\nname: b\ndescription: B\ntools:\n  - Read\n  - Write\nmodel: haiku\n---\nX');
     expect(b.tools).toEqual(['Read', 'Write']);
     expect(b.model).toBe('haiku');
+  });
+
+  it('tool-less agents grant nothing and deny dangerous tools for interactive use', () => {
+    for (const n of ['script-writer', 'originality-reviewer']) {
+      const a = loadAgentDef(path.join(here, '../../.claude/agents'), n);
+      expect(a.tools).toEqual([]);
+      expect(a.disallowedTools).toEqual(expect.arrayContaining(['Bash', 'Write', 'Edit']));
+    }
   });
 
   it('loads the shipped topic-researcher with web tools only', () => {
@@ -47,8 +55,11 @@ describe('CliRunner', () => {
     expect(args).toEqual(expect.arrayContaining(['--output-format', 'stream-json', '--verbose', '--agent', 'demo', '--permission-mode', 'dontAsk', '--max-turns', '5']));
     expect(args.slice(-4)).toEqual(['WebSearch,WebFetch', '--allowedTools', 'WebSearch', 'WebFetch']);
     expect(JSON.parse(args[args.indexOf('--agents') + 1]).demo).toMatchObject({ prompt: 'Be brief.', tools: ['WebSearch', 'WebFetch'] });
-    const noTools = CliRunner.buildArgs({ agent: { ...agent, tools: [] }, prompt: 'Go' });
+    const noTools = CliRunner.buildArgs({ agent: { ...agent, tools: [], disallowedTools: ['Bash'] }, prompt: 'Go' });
     expect(noTools.slice(-2)).toEqual(['--tools', '']);
+    const def = JSON.parse(noTools[noTools.indexOf('--agents') + 1]).demo;
+    expect(def.tools).toBeUndefined(); // empty list would mean "all tools" to Claude Code
+    expect(def.disallowedTools).toEqual(['Bash']);
   });
 
   it('streams normalized events from a stream-json process', async () => {
