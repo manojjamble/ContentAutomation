@@ -8,7 +8,11 @@ export const bins = {
 };
 
 /** Run a command, collect stdout, keep the tail of stderr for errors. Kills the process on abort. */
-export function run(cmd: string, args: string[], opts: { signal?: AbortSignal; cwd?: string; timeoutMs?: number } = {}): Promise<string> {
+export function run(
+  cmd: string,
+  args: string[],
+  opts: { signal?: AbortSignal; cwd?: string; timeoutMs?: number; stderr?: boolean } = {},
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { cwd: opts.cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
@@ -28,7 +32,7 @@ export function run(cmd: string, args: string[], opts: { signal?: AbortSignal; c
       if (timer) clearTimeout(timer);
       opts.signal?.removeEventListener('abort', onAbort);
       if (opts.signal?.aborted) return reject(new Error('Cancelled'));
-      if (code === 0) resolve(out);
+      if (code === 0) resolve(opts.stderr ? err : out);
       else reject(new Error(`${cmd} exited with code ${code}: ${err.trim().split('\n').slice(-4).join(' | ')}`));
     });
   });

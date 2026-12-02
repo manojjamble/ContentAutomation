@@ -79,6 +79,8 @@ export const api = {
     review: (id: string) => post<Job>(`/api/videos/${id}/review`),
     approve: (id: string, artifactId: number) => post(`/api/videos/${id}/artifacts/${artifactId}/approve`),
     reject: (id: string, artifactId: number, notes: string) => post(`/api/videos/${id}/artifacts/${artifactId}/reject`, { notes }),
+    acceptQa: (id: string, note: string) => post<VideoDetail>(`/api/videos/${id}/accept-qa`, { note }),
+    markPublished: (id: string, urls: Record<string, string | undefined>) => post<VideoDetail>(`/api/videos/${id}/published`, urls),
   },
   assets: {
     status: (id: string) => request<AssetStatus>(`/api/videos/${id}/assets`),

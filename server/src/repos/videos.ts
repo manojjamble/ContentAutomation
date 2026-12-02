@@ -2,8 +2,8 @@ import type { Video, VideoStatus } from '../../../shared/types.ts';
 import type { DB } from '../db/index.ts';
 import { newId } from '../jobs/repo.ts';
 
-type Row = Omit<Video, 'topic_brief'> & { topic_brief: string };
-const toVideo = (r: Row): Video => ({ ...r, topic_brief: JSON.parse(r.topic_brief) });
+type Row = Omit<Video, 'topic_brief' | 'published_urls'> & { topic_brief: string; published_urls: string };
+const toVideo = (r: Row): Video => ({ ...r, topic_brief: JSON.parse(r.topic_brief), published_urls: JSON.parse(r.published_urls || '{}') });
 
 export type NewVideo = Pick<Video, 'channel_id' | 'title' | 'topic' | 'video_type' | 'format' | 'topic_brief' | 'status'>;
 
@@ -42,12 +42,15 @@ export class VideoRepo {
     ).map((r) => ({ ...toVideo(r), channel_slug: r.channel_slug, channel_name: r.channel_name }));
   }
 
-  update(id: string, patch: Partial<Pick<Video, 'title' | 'topic' | 'video_type' | 'format' | 'scheduled_at' | 'status' | 'current_phase'>>) {
+  update(
+    id: string,
+    patch: Partial<Pick<Video, 'title' | 'topic' | 'video_type' | 'format' | 'scheduled_at' | 'status' | 'current_phase' | 'published_at' | 'published_urls'>>,
+  ) {
     const keys = Object.keys(patch).filter((k) => (patch as Record<string, unknown>)[k] !== undefined);
     if (!keys.length) return this.get(id);
-    this.db
-      .prepare(`UPDATE videos SET ${keys.map((k) => `${k} = @${k}`).join(', ')} WHERE id = @id`)
-      .run({ ...patch, id });
+    const values: Record<string, unknown> = { ...patch, id };
+    if (patch.published_urls) values.published_urls = JSON.stringify(patch.published_urls);
+    this.db.prepare(`UPDATE videos SET ${keys.map((k) => `${k} = @${k}`).join(', ')} WHERE id = @id`).run(values);
     return this.get(id);
   }
 

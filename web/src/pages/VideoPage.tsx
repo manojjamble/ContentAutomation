@@ -5,6 +5,7 @@ import { VIDEO_FORMATS, VIDEO_STATUSES, VIDEO_TYPES, type VideoDetail } from '..
 import { api, errorMessage } from '../api.ts';
 import { AssetsPanel } from '../components/AssetsPanel.tsx';
 import { OutputPanel } from '../components/OutputPanel.tsx';
+import { PublishPanel, QaPanel } from '../components/PublishPanels.tsx';
 import { JobActions, JobLog, StatusBadge } from '../components/JobBits.tsx';
 import { HUMAN_GATES, STATUS_LABEL } from '../components/PipelineBoard.tsx';
 import { ScriptPanel } from '../components/ScriptPanel.tsx';
@@ -172,6 +173,8 @@ export function VideoPage() {
 
       <Stepper video={video} />
       <ActionPanel video={video} />
+      <PublishPanel video={video} />
+      <QaPanel video={video} />
       <OutputPanel video={video} />
       <AssetsPanel video={video} />
       <ScriptPanel video={video} />

@@ -89,4 +89,9 @@ export const migrations: string[] = [
   `
   ALTER TABLE channels ADD COLUMN tts_voice TEXT NOT NULL DEFAULT '';
   `,
+  // 005 — publishing record
+  `
+  ALTER TABLE videos ADD COLUMN published_at TEXT;
+  ALTER TABLE videos ADD COLUMN published_urls TEXT NOT NULL DEFAULT '{}';
+  `,
 ];

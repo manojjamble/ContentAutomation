@@ -151,18 +151,42 @@ export class PipelineService {
   }
 
   needsAction(): NeedsActionItem[] {
-    const gated = VIDEO_STATUSES.filter((s) => gateFor(s));
+    const candidates = [...VIDEO_STATUSES.filter((s) => gateFor(s)), 'ASSEMBLED' as const];
     return this.d.videos
-      .listByStatus(gated)
+      .listByStatus(candidates)
       .filter((v) => !this.d.jobs.activeForVideo(v.id))
-      .map((v) => ({
-        video_id: v.id,
-        video_title: v.title,
-        channel_slug: v.channel_slug,
-        channel_name: v.channel_name,
-        status: v.status,
-        callToAction: v.status === 'WAITING_ASSETS' ? (this.d.assetGate?.(v.id) ?? gateFor(v.status)!.title) : gateFor(v.status)!.title,
-      }));
+      .flatMap((v) => {
+        const g = this.gate(v.id, v.status);
+        if (!g) return [];
+        return [{
+          video_id: v.id,
+          video_title: v.title,
+          channel_slug: v.channel_slug,
+          channel_name: v.channel_name,
+          status: v.status,
+          callToAction: v.status === 'WAITING_ASSETS' ? g.callToAction : g.title,
+        }];
+      });
+  }
+
+  /** Accept a render whose QA failed (e.g. intentionally over 60s). */
+  acceptQa(videoId: string, note: string) {
+    const v = this.d.videos.get(videoId);
+    if (!v) throw httpError(404, 'Video not found');
+    const qa = this.d.artifacts.latest(videoId, 'qa');
+    if (!qa) throw new TransitionError('Run the QA check first');
+    this.assertIdle(videoId);
+    this.d.videos.update(videoId, { status: applyHumanAction('accept_qa', v.status) });
+    this.d.artifacts.reject(qa.id, `Accepted despite QA: ${note}`); // keeps the note on the QA record
+    return this.detail(videoId);
+  }
+
+  markPublished(videoId: string, urls: Partial<Record<'youtube' | 'instagram' | 'facebook', string>>) {
+    const v = this.d.videos.get(videoId);
+    if (!v) throw httpError(404, 'Video not found');
+    this.assertIdle(videoId);
+    this.d.videos.update(videoId, { status: applyHumanAction('mark_published', v.status), published_at: new Date().toISOString(), published_urls: urls });
+    return this.detail(videoId);
   }
 
   /** Queue hooks: keep videos.current_phase in sync with active jobs. */
@@ -183,6 +207,14 @@ export class PipelineService {
   }
 
   private gate(videoId: string, status: VideoDetail['status']) {
+    if (status === 'ASSEMBLED') {
+      const qa = this.d.artifacts.latest(videoId, 'qa');
+      const render = this.d.artifacts.latest(videoId, 'render');
+      if (qa && render && qa.meta.renderArtifactId === render.id && qa.meta.verdict === 'fail') {
+        return { status, title: 'QA found problems', callToAction: `${qa.meta.fails} check(s) failed. Fix and re-run the failing phase, or accept the render anyway.` };
+      }
+      return null;
+    }
     const g = gateFor(status);
     if (g && status === 'WAITING_ASSETS') g.callToAction = this.d.assetGate?.(videoId) ?? g.callToAction;
     return g;

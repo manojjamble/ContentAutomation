@@ -34,11 +34,13 @@ export const HUMAN_ACTIONS = {
   approve_script: { from: 'SCRIPTED', to: 'SCRIPT_APPROVED' },
   request_assets: { from: 'ASSET_PROMPTS_READY', to: 'WAITING_ASSETS' },
   assets_complete: { from: 'WAITING_ASSETS', to: 'ASSETS_READY' },
+  accept_qa: { from: 'ASSEMBLED', to: 'QA_PASSED' }, // accept a render despite QA failures
   mark_published: { from: 'PUBLISH_READY', to: 'PUBLISHED' },
 } as const satisfies Record<string, { from: VideoStatus; to: VideoStatus }>;
 export type HumanAction = keyof typeof HUMAN_ACTIONS;
 
 const GATES: Partial<Record<VideoStatus, Omit<HumanGate, 'status'>>> = {
+  // ASSEMBLED isn't a gate by itself; the service adds one when the latest QA run failed.
   SCRIPTED: { title: 'Approve the script', callToAction: 'Review the script and originality check, then approve it or request a revision.' },
   WAITING_ASSETS: { title: 'Drop your assets', callToAction: 'Generate the Veo/Flow assets from the prompts and drop them into the asset inbox.' },
   PUBLISH_READY: { title: 'Upload & publish', callToAction: 'Upload the files in the publish folder, then mark the video as published.' },

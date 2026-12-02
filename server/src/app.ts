@@ -11,6 +11,9 @@ import { AssetInbox } from './assets/inbox.ts';
 import { assetPromptsHandler, mockAssetPrompts } from './phases/assetPrompts.ts';
 import { assembleHandler } from './phases/assemble.ts';
 import { voiceHandler } from './phases/voice.ts';
+import { qaHandler } from './phases/qa.ts';
+import { mockMetadata, publishHandler } from './phases/publish.ts';
+import { FolderPublisher, type Publisher } from './publish/publisher.ts';
 import { RemotionService, type CompositionRenderer } from './media/remotion.ts';
 import type { TtsProvider } from './media/tts.ts';
 import { mockComposer } from '../../renderers/remotion-only/assemble.ts';
@@ -43,6 +46,7 @@ export interface AppOptions {
   probe?: ConstructorParameters<typeof AssetInbox>[0]['probe'];
   compositions?: CompositionRenderer; // test override for Remotion
   tts?: (name: 'edge' | 'silent') => TtsProvider; // test override
+  publisher?: Publisher;
   dataDir?: string; // artifact files are only served from under here
   agentsDir?: string;
 }
@@ -75,6 +79,7 @@ export async function buildApp(o: AppOptions) {
       'originality-reviewer': mockReview,
       'asset-prompt-writer': mockAssetPrompts,
       'remotion-composer': mockComposer,
+      'metadata-writer': mockMetadata,
     }),
     ...o.runners,
   };
@@ -95,6 +100,8 @@ export async function buildApp(o: AppOptions) {
       compositions: o.compositions ?? new RemotionService(),
       ...phaseDeps,
     }),
+    qaHandler({ videos, channels, artifacts, videoDir, assetStatus: (id) => inbox.status(id) }),
+    publishHandler({ videos, channels, artifacts, videoDir, publisher: o.publisher ?? new FolderPublisher(), ...phaseDeps }),
   ];
   // Pipeline phases (from the state machine) that have a handler; 'research'/'review' are side phases.
   const service: PipelineService = new PipelineService({

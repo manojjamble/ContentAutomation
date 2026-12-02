@@ -71,6 +71,16 @@ export async function videoRoutes(
     service.rejectArtifact(req.params.id, Number(req.params.aid), rejectSchema.parse(req.body ?? {}).notes),
   );
 
+  app.post<{ Params: { id: string } }>('/api/videos/:id/accept-qa', async (req) =>
+    service.acceptQa(req.params.id, z.object({ note: z.string().min(1, 'Say why').max(500) }).parse(req.body ?? {}).note),
+  );
+
+  app.post<{ Params: { id: string } }>('/api/videos/:id/published', async (req) => {
+    const url = z.string().url().max(500).optional().or(z.literal('').transform(() => undefined));
+    const body = z.object({ youtube: url, instagram: url, facebook: url }).parse(req.body ?? {});
+    return service.markPublished(req.params.id, Object.fromEntries(Object.entries(body).filter(([, v]) => v)));
+  });
+
   /** Any file in the video's folder (voice, captions, renders) — Range-capable; ?download=1 to save. */
   app.get<{ Params: { id: string; '*': string }; Querystring: { download?: string } }>('/api/videos/:id/files/*', async (req, reply) => {
     const v = videos.get(req.params.id);

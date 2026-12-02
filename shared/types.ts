@@ -75,6 +75,8 @@ export interface Video {
   current_phase: string | null;
   created_at: string;
   scheduled_at: string | null;
+  published_at: string | null;
+  published_urls: Partial<Record<Platform, string>>;
 }
 
 export const ARTIFACT_KINDS = [
@@ -86,6 +88,7 @@ export const ARTIFACT_KINDS = [
   'voiceover',
   'captions',
   'render',
+  'qa',
   'metadata',
 ] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
@@ -213,6 +216,38 @@ export interface AssetStatus {
   inbox: InboxProblem[]; // files still in the inbox and why they weren't accepted
   promptsArtifactId: number | null;
   inboxDir: string; // absolute path — you can also drop files here directly
+}
+
+export type QaStatus = 'pass' | 'warn' | 'fail';
+export interface QaCheck {
+  id: string;
+  label: string;
+  status: QaStatus;
+  detail: string;
+}
+export interface QaReport {
+  verdict: QaStatus; // fail if any check fails, warn if any warns
+  checks: QaCheck[];
+  renderArtifactId: number;
+}
+
+/** Per-platform copy written by metadata-writer. */
+export interface PlatformMetadata {
+  platform: Platform;
+  surface: string; // "YouTube Shorts", "Instagram Reels", "Facebook Reels", "YouTube"
+  title: string; // '' where the platform has no title field
+  description: string; // description / caption body
+  hashtags: string[]; // without '#'
+  tags: string[]; // YouTube tags (empty elsewhere)
+  file: string; // video file name in the publish folder for this platform
+}
+export interface PublishPackage {
+  dir: string;
+  version: number;
+  platforms: PlatformMetadata[];
+  files: string[];
+  thumbnail: string | null;
+  captions: string | null;
 }
 
 export interface NeedsActionItem {

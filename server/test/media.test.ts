@@ -15,6 +15,7 @@ import { bins, run } from '../src/media/proc.ts';
 import { RemotionService, type CompositionRenderer } from '../src/media/remotion.ts';
 import { SilentTts, voiceFor } from '../src/media/tts.ts';
 import { mockAssetPrompts } from '../src/phases/assetPrompts.ts';
+import { mockMetadata } from '../src/phases/publish.ts';
 import { mockReview } from '../src/phases/review.ts';
 import { mockScript } from '../src/phases/script.ts';
 import { buildTimeline } from '../src/phases/voice.ts';
@@ -98,7 +99,7 @@ describe('M5 pipeline: voice → captions → render (remotion-only)', () => {
       compositions,
       tts: () => new SilentTts(),
       runners: {
-        mock: new MockRunner({ 'script-writer': mockScript, 'originality-reviewer': mockReview, 'asset-prompt-writer': mockAssetPrompts, 'remotion-composer': mockComposer }, 0),
+        mock: new MockRunner({ 'script-writer': mockScript, 'originality-reviewer': mockReview, 'asset-prompt-writer': mockAssetPrompts, 'remotion-composer': mockComposer, 'metadata-writer': mockMetadata }, 0),
       },
     }));
     await app.inject({ method: 'PATCH', url: '/api/settings', payload: { runner: 'mock', captionProvider: 'auto' } });
@@ -169,6 +170,52 @@ describe('M5 pipeline: voice → captions → render (remotion-only)', () => {
     const file = await runFull();
     console.log('Remotion render:', file);
   }, 300000);
+
+  it('QA → publish folder → mark published (M7)', async () => {
+    await setup(fakeCompositions);
+    await runFull();
+    const id = (await app.inject({ url: '/api/channels/byte-sized-ai/videos' })).json()[0].id as string;
+
+    // Force a QA failure: make the voice timeline disagree with the render by 5s
+    const voice = (await detail(id)).artifacts.find((a) => a.kind === 'voiceover')!;
+    db.prepare(`UPDATE artifacts SET meta = json_set(meta, '$.totalSec', ?) WHERE id = ?`).run(Number(voice.meta.totalSec) + 5, voice.id);
+    await post(`/api/videos/${id}/phases/qa/run`);
+    await queue.idle();
+    let d = await detail(id);
+    expect(d.status).toBe('ASSEMBLED');
+    expect(d.gate?.title).toBe('QA found problems');
+    expect((await app.inject({ url: '/api/needs-action' })).json().some((n: any) => n.video_id === id && n.callToAction === 'QA found problems')).toBe(true);
+    const qa = (await app.inject({ url: `/api/artifacts/${d.artifacts.find((a) => a.kind === 'qa')!.id}/content` })).json();
+    expect(qa.checks.find((c: any) => c.id === 'duration-timeline').status).toBe('fail');
+    expect(qa.checks.find((c: any) => c.id === 'silence').detail).toMatch(/silent placeholder/);
+
+    // Accept anyway needs a reason
+    expect((await post(`/api/videos/${id}/accept-qa`, {})).statusCode).toBe(400);
+    expect((await post(`/api/videos/${id}/accept-qa`, { note: 'testing' })).json().status).toBe('QA_PASSED');
+
+    // Publish: metadata per platform + folder
+    await post(`/api/videos/${id}/phases/publish/run`);
+    await queue.idle();
+    d = await detail(id);
+    expect(d.jobs[0]).toMatchObject({ phase: 'publish', agent: 'metadata-writer', status: 'succeeded' });
+    expect(d.status).toBe('PUBLISH_READY');
+    expect(d.gate?.title).toMatch(/Upload/);
+    const meta = d.artifacts.find((a) => a.kind === 'metadata')!;
+    const pkg = (await app.inject({ url: `/api/artifacts/${meta.id}/content` })).json();
+    expect(pkg.platforms.map((p: any) => p.surface)).toEqual(['YouTube Shorts', 'Instagram Reels']);
+    const files = fs.readdirSync(pkg.dir).sort();
+    expect(files).toEqual(expect.arrayContaining(['youtube.txt', 'instagram.txt', 'metadata.json', 'thumbnail.jpg']));
+    expect(files.some((f) => f.endsWith('.9x16.mp4'))).toBe(true);
+    expect(files.some((f) => f.endsWith('.srt'))).toBe(true);
+    expect(fs.readFileSync(`${pkg.dir}/instagram.txt`, 'utf8')).toMatch(/CAPTION[\s\S]*#history/);
+
+    // Mark published with URLs
+    expect((await post(`/api/videos/${id}/published`, { youtube: 'not a url' })).statusCode).toBe(400);
+    d = (await post(`/api/videos/${id}/published`, { youtube: 'https://youtube.com/shorts/abc', instagram: '' })).json();
+    expect(d).toMatchObject({ status: 'PUBLISHED', published_urls: { youtube: 'https://youtube.com/shorts/abc' } });
+    expect(d.published_at).toBeTruthy();
+    expect(d.actions).toEqual([]);
+  }, 90000);
 
   it('every video type can plan and assemble', async () => {
     const { RENDERERS } = await import('../../renderers/index.ts');
