@@ -62,6 +62,66 @@ export interface Video {
   scheduled_at: string | null;
 }
 
+export interface Job {
+  id: string;
+  video_id: string | null;
+  channel_id: number | null;
+  phase: string;
+  agent: string;
+  status: JobStatus;
+  input: unknown;
+  result: unknown;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  log_path: string | null;
+  error: string | null;
+  duration_ms: number | null;
+  cost_estimate: number | null;
+}
+
+/** Normalized agent event as stored in `events.payload` (mirrors server RunnerEvent). */
+export type JobEventPayload =
+  | { type: 'init'; model?: string; tools?: string[]; cwd?: string; sessionId?: string }
+  | { type: 'text'; text: string }
+  | { type: 'tool_use'; id?: string; name: string; input: unknown }
+  | { type: 'tool_result'; toolUseId?: string; isError: boolean; preview: string }
+  | { type: 'result'; subtype: string; isError: boolean; result?: string; errors?: string[]; costUsd?: number; durationMs?: number; numTurns?: number }
+  | { type: 'stderr'; text: string }
+  | { type: 'log'; level: 'info' | 'warn' | 'error'; message: string };
+
+export interface JobEvent {
+  id: number;
+  job_id: string;
+  ts: string;
+  type: string;
+  payload: JobEventPayload | unknown;
+}
+
+export interface Topic {
+  rank: number;
+  title: string;
+  hook: string;
+  angle: string;
+  evidence: string;
+}
+
+export interface TopicResearchResult {
+  topics: Topic[];
+  topicsPath: string;
+  droppedDuplicates: string[];
+}
+
+export const RUNNER_KINDS = ['cli', 'sdk', 'mock'] as const;
+export type RunnerKind = (typeof RUNNER_KINDS)[number];
+
+export interface Settings {
+  agentConcurrency: number;
+  runner: RunnerKind;
+  model: string; // '' = agent/CLI default
+  maxTurns: number; // 0 = no limit flag
+}
+
 export interface ApiError {
   error: string;
   details?: unknown;

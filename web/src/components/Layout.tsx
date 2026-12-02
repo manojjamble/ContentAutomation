@@ -1,4 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet } from 'react-router-dom';
+import { api } from '../api.ts';
+import { useGlobalJobStream } from '../hooks/useStreams.ts';
 
 const nav = [
   { to: '/', label: 'Overview', end: true },
@@ -7,6 +10,10 @@ const nav = [
 ];
 
 export function Layout() {
+  useGlobalJobStream();
+  const { data: jobs = [] } = useQuery({ queryKey: ['jobs'], queryFn: () => api.jobs.list() });
+  const running = jobs.filter((j) => j.status === 'running').length;
+  const queued = jobs.filter((j) => j.status === 'queued').length;
   return (
     <div className="flex min-h-screen">
       <aside className="w-52 shrink-0 border-r border-slate-800 bg-slate-900/60 p-4">
@@ -23,7 +30,15 @@ export function Layout() {
                 `rounded-md px-3 py-1.5 text-sm ${isActive ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'}`
               }
             >
-              {n.label}
+              <span className="flex items-center justify-between">
+                {n.label}
+                {n.to === '/jobs' && running + queued > 0 && (
+                  <span className="rounded-full bg-indigo-600 px-1.5 text-xs text-white" title={`${running} running, ${queued} queued`}>
+                    {running}
+                    {queued ? `+${queued}` : ''}
+                  </span>
+                )}
+              </span>
             </NavLink>
           ))}
         </nav>

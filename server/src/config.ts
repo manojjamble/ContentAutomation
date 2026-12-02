@@ -17,5 +17,9 @@ export const config = {
   dataDir: path.resolve(ROOT_DIR, process.env.DATA_DIR ?? 'data'),
   dbPath: path.resolve(ROOT_DIR, process.env.DB_PATH ?? 'data/channelops.db'),
   agentConcurrency: int('AGENT_CONCURRENCY', 2),
+  agentRunner: process.env.AGENT_RUNNER ?? 'cli', // cli | sdk | mock
+  agentModel: process.env.AGENT_MODEL ?? '',
+  agentMaxTurns: int('AGENT_MAX_TURNS', 0),
+  agentsDir: path.resolve(ROOT_DIR, '.claude/agents'),
   webDist: path.resolve(ROOT_DIR, 'web/dist'),
 };

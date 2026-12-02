@@ -20,7 +20,9 @@ See `docs/ARCHITECTURE.md` for layout and `docs/DECISIONS.md` for why things are
 ## Generated work (gitignored)
 `data/channels/<slug>/videos/<video-id>/{research,script,assets/inbox,assets/ready,voice,render,publish}/`
 
-## Agents (M2+)
-Subagents live in `.claude/agents/*.md`, one focused job each, minimal tool access.
+## Agents
+Subagents live in `.claude/agents/*.md`, one focused job each, minimal tool access (`tools:` frontmatter is enforced by the runner via `--tools`/`--allowedTools`).
+The agent file holds the role; the per-job prompt (built in `server/src/phases/*`) holds the data and the output contract.
+Runners: `server/src/runner/` (cli = `claude -p` stream-json, sdk, mock). Phases implement `PhaseHandler` and are registered in `server/src/app.ts`.
 Agents write outputs only inside the video's folder they are given, as the file names the phase specifies.
 Agents are config in `main`, not feature branches.

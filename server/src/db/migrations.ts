@@ -68,4 +68,13 @@ export const migrations: string[] = [
   );
   CREATE INDEX idx_events_job ON events(job_id, id);
   `,
+  // 002 — job input/result payloads (for retry + display) and runtime settings
+  `
+  ALTER TABLE jobs ADD COLUMN input TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE jobs ADD COLUMN result TEXT;
+  CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  `,
 ];

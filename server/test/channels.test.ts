@@ -10,7 +10,7 @@ let app: FastifyInstance;
 
 beforeEach(async () => {
   db = openDb(':memory:');
-  app = await buildApp({ db });
+  ({ app } = await buildApp({ db }));
 });
 afterEach(async () => {
   await app.close();

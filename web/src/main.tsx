@@ -7,7 +7,8 @@ import { Layout } from './components/Layout.tsx';
 import { OverviewPage } from './pages/OverviewPage.tsx';
 import { ChannelPage } from './pages/ChannelPage.tsx';
 import { NewChannelPage } from './pages/NewChannelPage.tsx';
-import { PlaceholderPage } from './pages/PlaceholderPage.tsx';
+import { JobsPage } from './pages/JobsPage.tsx';
+import { SettingsPage } from './pages/SettingsPage.tsx';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
 
@@ -20,8 +21,9 @@ createRoot(document.getElementById('root')!).render(
             <Route index element={<OverviewPage />} />
             <Route path="channels/new" element={<NewChannelPage />} />
             <Route path="channels/:id" element={<ChannelPage />} />
-            <Route path="jobs" element={<PlaceholderPage title="Live jobs" milestone="M2" />} />
-            <Route path="settings" element={<PlaceholderPage title="Settings" milestone="M2" />} />
+            <Route path="jobs" element={<JobsPage />} />
+            <Route path="jobs/:id" element={<JobsPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

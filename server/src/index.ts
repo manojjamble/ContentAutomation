@@ -8,10 +8,11 @@ fs.mkdirSync(config.dataDir, { recursive: true });
 const db = openDb(config.dbPath);
 const seeded = seedIfEmpty(db);
 
-const app = await buildApp({ db, webDist: config.webDist, logger: true });
+const { app, queue } = await buildApp({ db, webDist: config.webDist, logger: true });
 if (seeded) app.log.info(`Seeded ${seeded} demo channels`);
 
 await app.listen({ host: config.host, port: config.port });
+queue.recover();
 
 const shutdown = async () => {
   await app.close();

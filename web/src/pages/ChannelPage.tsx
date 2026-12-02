@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { Channel, ChannelInput } from '../../../shared/types.ts';
 import { api, errorMessage } from '../api.ts';
 import { ChannelForm } from '../components/ChannelForm.tsx';
+import { GenerateTopicsButton, TopicResearchPanel } from '../components/TopicResearchPanel.tsx';
 
 export function ChannelPage() {
   const { id = '' } = useParams();
@@ -40,10 +41,10 @@ export function ChannelPage() {
           <h1 className="text-2xl font-semibold">{channel.name}</h1>
           <p className="text-sm text-slate-400">{channel.niche}</p>
         </div>
-        <button className="btn-primary" disabled title="Arrives in M2">
-          Generate topic ideas
-        </button>
+        <GenerateTopicsButton channel={channel} />
       </div>
+
+      <TopicResearchPanel channel={channel} />
 
       <section className="card">
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">Pipeline</h2>
