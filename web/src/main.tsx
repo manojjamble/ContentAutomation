@@ -10,6 +10,8 @@ import { NewChannelPage } from './pages/NewChannelPage.tsx';
 import { VideoPage } from './pages/VideoPage.tsx';
 import { JobsPage } from './pages/JobsPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
+import { SchedulePage } from './pages/SchedulePage.tsx';
+import { StatsPage } from './pages/StatsPage.tsx';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
 
@@ -25,6 +27,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="videos/:id" element={<VideoPage />} />
             <Route path="jobs" element={<JobsPage />} />
             <Route path="jobs/:id" element={<JobsPage />} />
+            <Route path="schedule" element={<SchedulePage />} />
+            <Route path="stats" element={<StatsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Routes>

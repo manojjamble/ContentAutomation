@@ -11,6 +11,7 @@ import type {
   Settings,
   Video,
   VideoDetail,
+  VideoStatus,
 } from '../../shared/types.ts';
 
 export class HttpError extends Error {
@@ -39,6 +40,29 @@ export interface AgentInfo {
   description: string;
   tools: string[];
   model?: string;
+}
+
+export interface ScheduleItem {
+  id: string;
+  title: string;
+  status: VideoStatus;
+  video_type: string;
+  format: string;
+  scheduled_at: string | null;
+  published_at: string | null;
+  channel_id: number;
+  channel_name: string;
+  channel_slug: string;
+  posting_schedule: string;
+}
+
+export interface Stats {
+  days: number;
+  byAgent: { agent: string; jobs: number; succeeded: number; failed: number; avg_ms: number | null; total_ms: number; cost: number }[];
+  byChannel: { channel: string; slug: string; jobs: number; total_ms: number; cost: number }[];
+  daily: { day: string; jobs: number; failed: number; total_ms: number; cost: number }[];
+  videosByStatus: { status: VideoStatus; n: number }[];
+  published: { last7: number | null; last30: number | null; avg_hours_to_publish: number | null };
 }
 
 export const api = {
@@ -106,6 +130,8 @@ export const api = {
       request<Settings>('/api/settings', { method: 'PATCH', body: JSON.stringify(patch) }),
   },
   agents: () => request<AgentInfo[]>('/api/agents'),
+  schedule: () => request<{ scheduled: ScheduleItem[]; unscheduled: ScheduleItem[] }>('/api/schedule'),
+  stats: (days = 14) => request<Stats>(`/api/stats?days=${days}`),
 };
 
 export function errorMessage(err: unknown): string {

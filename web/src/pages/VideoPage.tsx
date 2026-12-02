@@ -9,6 +9,7 @@ import { PublishPanel, QaPanel } from '../components/PublishPanels.tsx';
 import { JobActions, JobLog, StatusBadge } from '../components/JobBits.tsx';
 import { HUMAN_GATES, STATUS_LABEL } from '../components/PipelineBoard.tsx';
 import { ScriptPanel } from '../components/ScriptPanel.tsx';
+import { ScheduleControl } from '../components/ScheduleControl.tsx';
 import { useJobStream } from '../hooks/useStreams.ts';
 
 function Stepper({ video }: { video: VideoDetail }) {
@@ -171,6 +172,7 @@ export function VideoPage() {
         </div>
       </div>
 
+      <ScheduleControl video={video} />
       <Stepper video={video} />
       <ActionPanel video={video} />
       <PublishPanel video={video} />

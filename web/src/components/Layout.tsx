@@ -6,6 +6,8 @@ import { useGlobalJobStream } from '../hooks/useStreams.ts';
 const nav = [
   { to: '/', label: 'Overview', end: true },
   { to: '/jobs', label: 'Live jobs' },
+  { to: '/schedule', label: 'Schedule' },
+  { to: '/stats', label: 'Stats' },
   { to: '/settings', label: 'Settings' },
 ];
 

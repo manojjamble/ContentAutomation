@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app.ts';
+import { openDb } from '../src/db/index.ts';
+import { seedIfEmpty } from '../src/db/seed.ts';
 import type { Script } from '../../shared/types.ts';
 import { evaluateQa, speechMatch, verdictOf, type MediaFacts } from '../src/phases/qa.ts';
 import { finalizeMetadata, LIMITS, pasteText, surfacesFor } from '../src/phases/publish.ts';
@@ -79,5 +82,31 @@ describe('per-platform metadata', () => {
     const same = { description: 'same', hashtags: [], tags: [], title: 'T' };
     const { warnings } = finalizeMetadata({ platforms: (['youtube', 'instagram', 'facebook'] as const).map((platform) => ({ platform, ...same })) }, surfaces, files);
     expect(warnings.filter((w) => /identical copy/.test(w))).toHaveLength(3);
+  });
+});
+
+describe('schedule and stats API', () => {
+  it('lists scheduled/unscheduled videos and aggregates job stats', async () => {
+    const db = openDb(':memory:');
+    seedIfEmpty(db);
+    const { app } = await buildApp({ db });
+    const ch = db.prepare(`SELECT id FROM channels WHERE slug='tiny-history'`).get() as { id: number };
+    const ins = db.prepare(`INSERT INTO videos (id, channel_id, title, video_type, status, scheduled_at) VALUES (?, ?, ?, 'image-voice', ?, ?)`);
+    ins.run('v1', ch.id, 'Planned', 'PUBLISH_READY', new Date(Date.now() + 86400_000).toISOString());
+    ins.run('v2', ch.id, 'Ready', 'QA_PASSED', null);
+    ins.run('v3', ch.id, 'Draft', 'SCRIPTED', null);
+    db.prepare(`INSERT INTO jobs (id, channel_id, phase, agent, status, duration_ms, cost_estimate, created_at) VALUES ('j1', ?, 'script', 'script-writer', 'succeeded', 4000, 0.02, ?), ('j2', ?, 'script', 'script-writer', 'failed', 1000, NULL, ?)`)
+      .run(ch.id, new Date().toISOString(), ch.id, new Date().toISOString());
+
+    const sched = (await app.inject({ url: '/api/schedule' })).json();
+    expect(sched.scheduled.map((v: any) => v.title)).toEqual(['Planned']);
+    expect(sched.unscheduled.map((v: any) => v.title)).toEqual(['Ready']);
+    expect(sched.scheduled[0].posting_schedule).toBe('Mon/Wed/Fri 18:00');
+
+    const stats = (await app.inject({ url: '/api/stats?days=7' })).json();
+    expect(stats.byAgent[0]).toMatchObject({ agent: 'script-writer', jobs: 2, succeeded: 1, failed: 1, avg_ms: 4000, total_ms: 5000, cost: 0.02 });
+    expect(stats.byChannel.find((c: any) => c.slug === 'tiny-history').jobs).toBe(2);
+    expect(stats.daily).toHaveLength(1);
+    await app.close();
   });
 });

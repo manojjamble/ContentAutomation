@@ -20,7 +20,8 @@
 │   │   ├── pipeline/          # M3: state machine, phase definitions
 │   │   ├── assets/            # M4: asset validation + inbox (chokidar watcher)
 │   │   ├── media/             # M5: ffmpeg, TTS providers, captions (Whisper), Remotion render service
-│   │   └── phases/            # PhaseHandlers: research, script, review, asset_prompts
+│   │   ├── phases/            # PhaseHandlers: research, script, review, asset_prompts, voice, assemble, qa, publish
+│   │   └── publish/           # Publisher interface (folder publisher in v1)
 │   └── test/                  # vitest
 ├── web/                       # React + Vite + Tailwind 4 + TanStack Query
 │   └── src/{pages,components,api.ts}

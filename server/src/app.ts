@@ -19,6 +19,8 @@ import type { TtsProvider } from './media/tts.ts';
 import { mockComposer } from '../../renderers/remotion-only/assemble.ts';
 import { mockReview, reviewHandler } from './phases/review.ts';
 import { assetRoutes } from './routes/assets.ts';
+import { insightRoutes } from './routes/insights.ts';
+import { StatsRepo } from './repos/stats.ts';
 import { mockScript, scriptHandler } from './phases/script.ts';
 import { mockTopics, topicResearchHandler } from './phases/topicResearch.ts';
 import { PipelineService } from './pipeline/service.ts';
@@ -146,6 +148,7 @@ export async function buildApp(o: AppOptions) {
   await app.register(researchRoutes, { channels, jobs, queue });
   await app.register(videoRoutes, { service, videos, channels, artifacts, dataDir: o.dataDir, videoDir });
   await app.register(assetRoutes, { inbox, videos });
+  await app.register(insightRoutes, { stats: new StatsRepo(db) });
   await app.register(settingsRoutes, { store: settings, agentsDir, onChange: () => queue.pump() });
 
   if (o.webDist && fs.existsSync(o.webDist)) {
