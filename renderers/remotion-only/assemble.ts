@@ -3,7 +3,12 @@ import path from 'node:path';
 import { z } from 'zod';
 import type { Script } from '../../shared/types.ts';
 import type { RemotionOnlyProps, SceneSpec, Theme } from '../remotion/types.ts';
-import { dimensionsFor, type AssembleContext, type AssembleResult } from '../types.ts';
+import { mixAudio } from '../ffmpeg/audio.ts';
+import { withWorkDir } from '../ffmpeg/common.ts';
+import type { OutputFile } from '../ffmpeg/outputs.ts';
+import { DIMS, aspectSuffix, otherAspect, type Aspect } from '../ffmpeg/types.ts';
+import { totalSeconds } from '../remotion/types.ts';
+import { aspectFor, dimensionsFor, type AssembleContext, type AssembleResult } from '../types.ts';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const themeSchema = z.object({
@@ -134,14 +139,31 @@ export async function assembleRemotionOnly(ctx: AssembleContext): Promise<Assemb
   const compositionFile = path.join(ctx.renderDir, `composition.v${ctx.version}.json`);
   fs.writeFileSync(compositionFile, JSON.stringify(props, null, 2));
 
-  const silent = path.join(ctx.renderDir, `.silent.v${ctx.version}.mp4`);
-  const videoFile = path.join(ctx.renderDir, `video.v${ctx.version}.mp4`);
-  ctx.log('info', `Rendering ${width}×${height} with Remotion…`);
-  await ctx.renderComposition('RemotionOnly', props, silent);
-  ctx.log('info', 'Mixing voiceover…');
-  await ctx.muxVoice(silent, ctx.voiceFile, videoFile);
-  fs.rmSync(silent, { force: true });
-  return { videoFile, meta: { compositionFile, width, height, theme, sceneTypes: props.scenes.map((s) => s.spec.type), warnings } };
+  const total = totalSeconds(props.scenes);
+  return withWorkDir(ctx, async (work) => {
+    const audio = path.join(work, 'audio.wav');
+    if (ctx.musicFile) ctx.log('info', `Background music: ${path.basename(ctx.musicFile)} (ducked under the voice)`);
+    await mixAudio(ctx.ff, { voice: ctx.voiceFile, out: audio, duration: total, music: ctx.musicFile, musicDb: ctx.options.musicVolumeDb });
+
+    // Remotion lays out responsively, so the other aspect is a second render rather than a blur-pad.
+    const native = aspectFor(ctx.video.format) as Aspect;
+    const targets: Aspect[] = ctx.options.exportBothAspects ? [native, otherAspect(native)] : [native];
+    const outputs: OutputFile[] = [];
+    for (const aspect of targets) {
+      const dims = DIMS[aspect];
+      const silent = path.join(work, `silent.${aspectSuffix(aspect)}.mp4`);
+      const file = path.join(ctx.renderDir, aspect === native ? `video.v${ctx.version}.mp4` : `video.v${ctx.version}.${aspectSuffix(aspect)}.mp4`);
+      ctx.log('info', `Rendering ${aspect} (${dims.width}×${dims.height}) with Remotion…`);
+      await ctx.renderComposition('RemotionOnly', { ...props, ...dims }, silent);
+      await ctx.ff(['-y', '-v', 'error', '-i', silent, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', file]);
+      outputs.push({ aspect, file, ...dims });
+    }
+    return {
+      videoFile: outputs[0].file,
+      outputs,
+      meta: { compositionFile, width, height, theme, sceneTypes: props.scenes.map((s) => s.spec.type), warnings, music: ctx.musicFile ? path.basename(ctx.musicFile) : null },
+    };
+  });
 }
 
 /** Deterministic fake composer output for the mock runner. */

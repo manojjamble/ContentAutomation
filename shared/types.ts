@@ -286,6 +286,8 @@ export interface Settings {
   ttsRate: string; // edge-tts rate, e.g. "+0%", "+10%"
   captionProvider: 'auto' | 'whisper' | 'estimate'; // auto = whisper, falling back to estimate
   whisperModel: string; // faster-whisper model: tiny | base | small | medium | large-v3
+  musicVolumeDb: number; // background music level before ducking (e.g. -18)
+  exportBothAspects: boolean; // also export the other aspect (9:16 ↔ 16:9)
 }
 
 export interface ApiError {

@@ -5,7 +5,9 @@ import { getRenderer } from '../../../renderers/index.ts';
 import type { CaptionSegment } from '../../../renderers/remotion/types.ts';
 import type { AssembleContext, TimelineSlot } from '../../../renderers/types.ts';
 import type { PhaseHandler } from '../jobs/queue.ts';
-import { muxVoice, probeVideo } from '../media/ffmpeg.ts';
+import { probeVideo } from '../media/ffmpeg.ts';
+import { pickMusic } from '../media/music.ts';
+import { bins, run } from '../media/proc.ts';
 import type { CompositionRenderer } from '../media/remotion.ts';
 import { statusAfterPhase } from '../pipeline/stateMachine.ts';
 import type { ArtifactRepo } from '../repos/artifacts.ts';
@@ -26,7 +28,8 @@ interface Deps extends PhaseDeps {
 export function assembleHandler(deps: Deps): PhaseHandler {
   return {
     phase: 'assemble',
-    agent: 'remotion-composer', // per video type: the service enqueues renderer.assemblerAgent
+    agent: 'remotion-composer', // per video type: the service enqueues renderer.assemblerAgent ?? 'ffmpeg-assembler'
+    usesRunner: (job) => job.agent !== 'ffmpeg-assembler',
     async execute(ctx) {
       const { job, emit, signal } = ctx;
       const video = deps.videos.get(job.video_id ?? '');
@@ -44,6 +47,7 @@ export function assembleHandler(deps: Deps): PhaseHandler {
       const renderDir = path.join(dir, 'render');
       fs.mkdirSync(renderDir, { recursive: true });
       const version = deps.artifacts.nextVersion(video.id, 'render');
+      const settings = deps.settings();
       let costUsd = 0;
       let lastPct = -10;
 
@@ -79,9 +83,9 @@ export function assembleHandler(deps: Deps): PhaseHandler {
               }
             },
           }),
-        muxVoice: async (v, a, out) => {
-          await muxVoice(v, a, out, signal);
-        },
+        ff: (args, cwd) => run(bins.ffmpeg(), args, { signal, cwd }),
+        musicFile: pickMusic(deps.channelDir(ch.slug), video.id),
+        options: { musicVolumeDb: settings.musicVolumeDb, exportBothAspects: settings.exportBothAspects },
       };
 
       const result = await renderer.assemble(actx);
@@ -91,10 +95,13 @@ export function assembleHandler(deps: Deps): PhaseHandler {
         kind: 'render',
         path: result.videoFile,
         version,
-        meta: { ...result.meta, duration: +info.duration.toFixed(2), width: info.width, height: info.height, hasAudio: info.hasAudio, bytes: fs.statSync(result.videoFile).size, voiceArtifactId: voiceArt.id, captionsArtifactId: captionsArt.id },
+        meta: {
+          ...result.meta,
+          outputs: result.outputs.map((x) => ({ aspect: x.aspect, file: path.basename(x.file), width: x.width, height: x.height })),
+          duration: +info.duration.toFixed(2), width: info.width, height: info.height, hasAudio: info.hasAudio, bytes: fs.statSync(result.videoFile).size, voiceArtifactId: voiceArt.id, captionsArtifactId: captionsArt.id },
       });
       deps.videos.update(video.id, { status: statusAfterPhase('assemble') });
-      emit({ type: 'log', level: 'info', message: `Rendered ${path.basename(result.videoFile)} · ${info.width}×${info.height} · ${info.duration.toFixed(1)}s` });
+      emit({ type: 'log', level: 'info', message: `Rendered ${result.outputs.map((x) => path.basename(x.file)).join(' + ')} · ${info.duration.toFixed(1)}s` });
       return { result: { artifactId: artifact.id, file: result.videoFile }, costUsd };
     },
   };

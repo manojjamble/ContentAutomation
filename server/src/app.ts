@@ -134,7 +134,7 @@ export async function buildApp(o: AppOptions) {
   });
 
   app.get('/api/health', async () => ({ ok: true }));
-  await app.register(channelRoutes, { repo: channels });
+  await app.register(channelRoutes, { repo: channels, channelDir: o.channelDir ?? paths.channel });
   await app.register(jobRoutes, { repo: jobs, queue, bus });
   await app.register(researchRoutes, { channels, jobs, queue });
   await app.register(videoRoutes, { service, videos, channels, artifacts, dataDir: o.dataDir, videoDir });

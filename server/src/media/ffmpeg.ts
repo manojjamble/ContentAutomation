@@ -45,12 +45,3 @@ export async function buildVoiceTrack(slots: { file: string | null; durationSec:
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
-
-/** Mux a (silent) video with the voice track, normalising loudness to ~-14 LUFS (platform target). */
-export function muxVoice(video: string, voice: string, out: string, signal?: AbortSignal) {
-  return run(
-    bins.ffmpeg(),
-    ['-y', '-v', 'error', '-i', video, '-i', voice, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', out],
-    { signal },
-  );
-}

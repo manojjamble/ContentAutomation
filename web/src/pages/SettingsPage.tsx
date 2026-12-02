@@ -94,6 +94,16 @@ export function SettingsPage() {
             </select>
           </div>
         </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="label">Music level (dB, before ducking)</label>
+            <input type="number" min={-40} max={0} className="input" value={v.musicVolumeDb} onChange={(e) => setV({ ...v, musicVolumeDb: Number(e.target.value) })} />
+          </div>
+          <label className="flex items-center gap-2 pt-5 text-sm sm:col-span-2">
+            <input type="checkbox" checked={v.exportBothAspects} onChange={(e) => setV({ ...v, exportBothAspects: e.target.checked })} />
+            Also export the other aspect ratio (9:16 ↔ 16:9)
+          </label>
+        </div>
         <div>
           <label className="label">Agent runner</label>
           <div className="space-y-2">

@@ -4,18 +4,19 @@ import type { Artifact, VideoDetail } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 
 /** URL for a file inside the video folder, given its absolute artifact path. */
-function fileUrl(video: VideoDetail, a: Artifact, download = false) {
+function fileUrl(video: VideoDetail, a: Artifact, download = false, fileName?: string) {
   const marker = `/videos/${video.id}/`;
-  const rel = a.path.slice(a.path.indexOf(marker) + marker.length);
+  let rel = a.path.slice(a.path.indexOf(marker) + marker.length);
+  if (fileName) rel = rel.replace(/[^/]+$/, fileName);
   return `/api/videos/${video.id}/files/${rel.split('/').map(encodeURIComponent).join('/')}?v=${a.id}${download ? '&download=1' : ''}`;
 }
 
-const mb = (b: unknown) => `${(Number(b) / 1024 / 1024).toFixed(1)} MB`;
 
 export function OutputPanel({ video }: { video: VideoDetail }) {
   const renders = video.artifacts.filter((a) => a.kind === 'render');
   const voices = video.artifacts.filter((a) => a.kind === 'voiceover');
   const [renderId, setRenderId] = useState<number | null>(null);
+  const [aspectIdx, setAspectIdx] = useState(0);
   const render = renders.find((r) => r.id === renderId) ?? renders[0];
   const voice = voices[0];
   const captions = video.artifacts.find((a) => a.kind === 'captions' && a.meta.voiceArtifactId === voice?.id);
@@ -26,7 +27,9 @@ export function OutputPanel({ video }: { video: VideoDetail }) {
   });
 
   if (!voice && !render) return null;
-  const vertical = render ? Number(render.meta.height) > Number(render.meta.width) : video.format === 'short';
+  const outputs = (render?.meta.outputs as { aspect: string; file: string; width: number; height: number }[] | undefined) ?? [];
+  const output = outputs[aspectIdx] ?? outputs[0];
+  const vertical = output ? output.height > output.width : render ? Number(render.meta.height) > Number(render.meta.width) : video.format === 'short';
 
   return (
     <section className="card space-y-4">
@@ -35,8 +38,8 @@ export function OutputPanel({ video }: { video: VideoDetail }) {
         {render && (
           <div className="space-y-2">
             <video
-              key={render.id}
-              src={fileUrl(video, render)}
+              key={`${render.id}-${output?.file}`}
+              src={fileUrl(video, render, false, output?.file)}
               controls
               className={`rounded-lg border border-slate-800 bg-black ${vertical ? 'h-[560px]' : 'w-[640px]'}`}
             />
@@ -44,17 +47,31 @@ export function OutputPanel({ video }: { video: VideoDetail }) {
               {renders.map((r) => (
                 <button
                   key={r.id}
-                  onClick={() => setRenderId(r.id)}
+                  onClick={() => {
+                    setRenderId(r.id);
+                    setAspectIdx(0);
+                  }}
                   className={`rounded border px-2 py-0.5 ${r.id === render.id ? 'border-indigo-500 text-white' : 'border-slate-700'}`}
                 >
                   v{r.version}
                 </button>
               ))}
+              {outputs.length > 1 &&
+                outputs.map((o, i) => (
+                  <button
+                    key={o.aspect}
+                    onClick={() => setAspectIdx(i)}
+                    className={`rounded border px-2 py-0.5 ${o === output ? 'border-emerald-500 text-white' : 'border-slate-700'}`}
+                  >
+                    {o.aspect}
+                  </button>
+                ))}
               <span>
-                {String(render.meta.width)}×{String(render.meta.height)} · {Number(render.meta.duration).toFixed(1)}s · {mb(render.meta.bytes)}
+                {output ? `${output.width}×${output.height}` : `${String(render.meta.width)}×${String(render.meta.height)}`} · {Number(render.meta.duration).toFixed(1)}s
+                {render.meta.music ? ` · ♪ ${String(render.meta.music)}` : ''}
               </span>
-              <a className="btn-ghost px-2 py-1 text-xs" href={fileUrl(video, render, true)}>
-                Download mp4
+              <a className="btn-ghost px-2 py-1 text-xs" href={fileUrl(video, render, true, output?.file)}>
+                Download {output?.aspect ?? 'mp4'}
               </a>
             </div>
             {Array.isArray(render.meta.warnings) && render.meta.warnings.length > 0 && (

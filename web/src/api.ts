@@ -49,6 +49,7 @@ export const api = {
     update: (id: number, patch: Partial<ChannelInput>) =>
       request<Channel>(`/api/channels/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
     remove: (id: number) => request<void>(`/api/channels/${id}`, { method: 'DELETE' }),
+    music: (id: string | number) => request<{ dir: string; files: string[] }>(`/api/channels/${id}/music`),
   },
   research: {
     start: (channel: string | number) => post<Job>(`/api/channels/${channel}/research`),

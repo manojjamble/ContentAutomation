@@ -1,4 +1,6 @@
 import type { Channel, RequiredAsset, Script, Video, VideoFormat, VideoType } from '../shared/types.ts';
+import type { Ff } from './ffmpeg/types.ts';
+import type { OutputFile } from './ffmpeg/outputs.ts';
 import type { CaptionSegment } from './remotion/types.ts';
 
 export interface PlanContext {
@@ -34,11 +36,16 @@ export interface AssembleContext {
   /** Run this renderer's assembler agent with a prompt; resolves with its final text. */
   runAgent: (prompt: string) => Promise<string>;
   renderComposition: (compositionId: string, props: Record<string, unknown>, out: string) => Promise<void>;
-  muxVoice: (video: string, voice: string, out: string) => Promise<void>;
+  /** Run ffmpeg (cancellable with the job). */
+  ff: Ff;
+  /** Background music for this video (picked from the channel's music folder), or null. */
+  musicFile: string | null;
+  options: { musicVolumeDb: number; exportBothAspects: boolean };
 }
 
 export interface AssembleResult {
-  videoFile: string;
+  videoFile: string; // primary output (native aspect)
+  outputs: OutputFile[]; // every exported file, primary first
   meta: Record<string, unknown>;
 }
 

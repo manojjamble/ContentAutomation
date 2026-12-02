@@ -61,6 +61,8 @@ export function ChannelPage() {
         />
       </section>
 
+      <MusicInfo channel={channel} />
+
       <section className="card border-red-950">
         <button
           className="btn-danger"
@@ -73,6 +75,22 @@ export function ChannelPage() {
         </button>
       </section>
     </div>
+  );
+}
+
+function MusicInfo({ channel }: { channel: Channel }) {
+  const { data } = useQuery({ queryKey: ['music', channel.slug], queryFn: () => api.channels.music(channel.slug) });
+  if (!data) return null;
+  return (
+    <section className="card text-sm">
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">Background music</h2>
+      <p className="text-slate-400">
+        {data.files.length ? `${data.files.length} track(s): ${data.files.join(', ')}` : 'No tracks yet — videos render with voice only.'}
+      </p>
+      <p className="mt-1 text-xs text-slate-500">
+        Drop royalty-free tracks (mp3/wav/m4a) into <span className="select-all font-mono">{data.dir}</span>. One is picked per video and ducked under the voice.
+      </p>
+    </section>
   );
 }
 

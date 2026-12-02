@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
+import { listMusic, musicDir } from '../media/music.ts';
 import { ChannelRepo, channelInputSchema, channelPatchSchema } from '../repos/channels.ts';
 
-export async function channelRoutes(app: FastifyInstance, opts: { repo: ChannelRepo }) {
+export async function channelRoutes(app: FastifyInstance, opts: { repo: ChannelRepo; channelDir: (slug: string) => string }) {
   const { repo } = opts;
 
   app.get('/api/channels', async () => repo.list());
@@ -27,6 +28,14 @@ export async function channelRoutes(app: FastifyInstance, opts: { repo: ChannelR
       return reply.code(409).send({ error: `Slug "${patch.slug}" already exists` });
     }
     return repo.update(ch.id, patch);
+  });
+
+  /** Background music folder for the channel (you drop royalty-free tracks in it). */
+  app.get<{ Params: { id: string } }>('/api/channels/:id/music', async (req, reply) => {
+    const ch = repo.get(req.params.id);
+    if (!ch) return reply.code(404).send({ error: 'Channel not found' });
+    const dir = musicDir(opts.channelDir(ch.slug));
+    return { dir, files: listMusic(opts.channelDir(ch.slug)) };
   });
 
   app.delete<{ Params: { id: string } }>('/api/channels/:id', async (req, reply) => {

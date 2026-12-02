@@ -93,3 +93,14 @@ Checked against the installed tools, not memory: `edge-tts --help` (7.4), faster
 | 61 | Outputs: `voice/v{N}/scene-NN.*`, `voice/voice.vN.wav`, `voice/captions.vN.{json,srt}`, `render/composition.vN.json`, `render/video.vN.mp4`. Artifacts: `voiceover` (timeline in meta), `captions`, `render`. One export per video in its own format (9:16 short / 16:9 long); dual-aspect export comes with ffmpeg-assembler in M6. | Versioned like every other artifact. |
 | 62 | Video files are served from `/api/videos/:id/files/*` (inside the video folder only, Range support, `?download=1`). | Preview + download in the dashboard. |
 | 63 | Remotion licence: free for individuals and small companies (the Remotion licence sets the threshold; check remotion.dev/license if your company grows). | Heads-up, not a code decision. |
+
+## M6 — More renderers
+
+| # | Decision | Why |
+|---|----------|-----|
+| 64 | **`ffmpeg-assembler` is code**, not an LLM agent (`renderers/ffmpeg/`: clips, stitch, audio, ASS captions, outputs). Jobs still show `ffmpeg-assembler` as the agent name. Like captions in M5, assembly is deterministic work an LLM can only make less reliable. | Same reasoning as decision 52. |
+| 65 | image-voice: each still → Ken Burns clip via `zoompan` on a 3× pre-upscaled, cover-cropped frame (smooth motion), motions cycle zoom-in / pan-right / zoom-out / pan-left; 0.35s crossfades that **start at scene boundaries** (clips are extended by the fade) so total length = voice timeline. | Keeps captions/voice sync exact while still having transitions. |
+| 66 | Burned-in captions for ffmpeg renders use **ASS via libass** (ffmpeg `subtitles` filter), one event per spoken word with that word in the accent colour — same look as the Remotion captions. Accent = channel Remotion theme accent if present, else yellow. Generated per output resolution. | Works without a browser; consistent style across video types. |
+| 67 | **Background music**: drop tracks into `data/channels/<slug>/music/`; one is picked per video deterministically (hash of video id), looped/trimmed, set to `musicVolumeDb` (default −18 dB) and **ducked under the voice with `sidechaincompress`**; final mix loudness-normalised to −14 LUFS. No music folder = voice only. | Spec: music ducking; no licensing guesses — you choose the tracks. |
+| 68 | **Dual-aspect export** (setting, default on): ffmpeg renders get the other aspect as a blurred-fill fit (`gblur` cover behind the full frame) with captions re-laid for that resolution; remotion-only re-renders the composition at the other size (its layout is responsive). Files: `video.vN.mp4` (native) + `video.vN.16x9.mp4` / `.9x16.mp4`; listed in the render artifact's `meta.outputs`. | Spec: export 9:16 and 16:9. |
+| 69 | Intermediates live in `render/.work-vN/` and are deleted after each assembly (also on failure). | Disk stays tidy; final files are versioned and kept. |

@@ -13,6 +13,8 @@ export const settingsPatchSchema = z
     ttsRate: z.string().regex(/^[+-]\d{1,3}%$/, 'like +0% or +10%'),
     captionProvider: z.enum(['auto', 'whisper', 'estimate']),
     whisperModel: z.enum(['tiny', 'base', 'small', 'medium', 'large-v3']),
+    musicVolumeDb: z.number().min(-40).max(0),
+    exportBothAspects: z.boolean(),
   })
   .partial();
 
@@ -30,6 +32,8 @@ export class SettingsStore {
       ttsRate: '+0%',
       captionProvider: 'auto',
       whisperModel: 'base',
+      musicVolumeDb: -18,
+      exportBothAspects: true,
     };
   }
 

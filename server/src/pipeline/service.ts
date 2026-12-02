@@ -116,7 +116,7 @@ export class PipelineService {
     if (!this.implementedFor(v.video_type).has(phase)) throw httpError(501, `Phase "${phase}" is not implemented yet for ${v.video_type}`);
     if (!canRunPhase(phase, v.status).ok) throw new TransitionError(`Can't run ${phase} while video is ${v.status}`);
     this.assertIdle(videoId);
-    const agent = phase === 'assemble' ? getRenderer(v.video_type).assemblerAgent : undefined;
+    const agent = phase === 'assemble' ? (getRenderer(v.video_type).assemblerAgent ?? 'ffmpeg-assembler') : undefined;
     return this.d.queue().enqueue({ phase, videoId, channelId: v.channel_id, input, agent });
   }
 
