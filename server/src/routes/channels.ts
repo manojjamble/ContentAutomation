@@ -1,5 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
+import path from 'node:path';
+import { brandClip } from '../../../renderers/ffmpeg/common.ts';
 import { listMusic, musicDir } from '../media/music.ts';
 import { ChannelRepo, channelInputSchema, channelPatchSchema } from '../repos/channels.ts';
 
@@ -34,8 +36,12 @@ export async function channelRoutes(app: FastifyInstance, opts: { repo: ChannelR
   app.get<{ Params: { id: string } }>('/api/channels/:id/music', async (req, reply) => {
     const ch = repo.get(req.params.id);
     if (!ch) return reply.code(404).send({ error: 'Channel not found' });
-    const dir = musicDir(opts.channelDir(ch.slug));
-    return { dir, files: listMusic(opts.channelDir(ch.slug)) };
+    const cdir = opts.channelDir(ch.slug);
+    return {
+      dir: musicDir(cdir),
+      files: listMusic(cdir),
+      brand: { dir: path.join(cdir, 'brand'), intro: brandClip(cdir, 'intro') ? path.basename(brandClip(cdir, 'intro')!) : null, outro: brandClip(cdir, 'outro') ? path.basename(brandClip(cdir, 'outro')!) : null },
+    };
   });
 
   app.delete<{ Params: { id: string } }>('/api/channels/:id', async (req, reply) => {

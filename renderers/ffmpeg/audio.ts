@@ -33,3 +33,20 @@ export async function mixAudio(
   parts.push(`${mixIn.join('')}amix=inputs=${mixIn.length}:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]`);
   await ff([...args, '-filter_complex', parts.join(';'), '-map', '[aout]', '-t', o.duration.toFixed(3), '-c:a', 'pcm_s16le', o.out]);
 }
+
+/** A clip's own audio as 48kHz stereo wav of exactly `duration` (silence if it has none). */
+export async function stereoTrack(ff: Ff, o: { file: string; out: string; duration: number; hasAudio: boolean }) {
+  const src = o.hasAudio ? ['-i', o.file, '-vn'] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo'];
+  await ff(['-y', '-v', 'error', ...src, '-af', 'aresample=48000,aformat=channel_layouts=stereo,apad', '-t', o.duration.toFixed(3), '-c:a', 'pcm_s16le', o.out]);
+}
+
+/** Join wav files end to end (all 48kHz stereo). */
+export async function concatAudio(ff: Ff, files: string[], out: string) {
+  if (files.length === 1) {
+    await ff(['-y', '-v', 'error', '-i', files[0], '-c:a', 'pcm_s16le', out]);
+    return;
+  }
+  const inputs = files.flatMap((f) => ['-i', f]);
+  const graph = `${files.map((_, i) => `[${i}:a]`).join('')}concat=n=${files.length}:v=0:a=1[a]`;
+  await ff(['-y', '-v', 'error', ...inputs, '-filter_complex', graph, '-map', '[a]', '-c:a', 'pcm_s16le', out]);
+}

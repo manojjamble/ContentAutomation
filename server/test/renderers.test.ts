@@ -127,4 +127,33 @@ describe('M6 renderers (real ffmpeg)', () => {
     }
     expect(fs.readdirSync(path.dirname(render.path)).filter((f) => f.startsWith('.work'))).toEqual([]); // scratch cleaned up
   }, 180000);
+
+  it('character-speaking: clip-timed dialogue clips, clip audio as voice, intro, hard cuts', async () => {
+    await setup();
+    const brand = path.join(tmp, 'channels', 'nani-ki-kahaniyan', 'brand');
+    fs.mkdirSync(brand, { recursive: true });
+    await ff(['-f', 'lavfi', '-i', 'testsrc=size=720x1280:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=880', '-t', '1', '-pix_fmt', 'yuv420p', '-shortest', path.join(brand, 'intro.mp4')]);
+
+    const { id, inboxDir } = await toWaitingAssets('nani-ki-kahaniyan');
+    for (let n = 1; n <= 5; n++) {
+      const audio = n === 3 ? [] : ['-f', 'lavfi', '-i', `sine=frequency=${200 + n * 50}`];
+      await ff(['-f', 'lavfi', '-i', 'testsrc2=size=720x1280:rate=24', ...audio, '-t', '2.5', '-pix_fmt', 'yuv420p', ...(audio.length ? ['-shortest'] : []), path.join(inboxDir, `scene-0${n}.mp4`)]);
+    }
+    await inbox.process(id);
+    expect((await detail(id)).status).toBe('ASSETS_READY');
+
+    const d = await voiceAndAssemble(id);
+    const voice = d.artifacts.find((a) => a.kind === 'voiceover')!;
+    expect(voice.meta.provider).toBe('clip audio');
+    expect((voice.meta.timeline as { durationSec: number }[]).map((t) => t.durationSec)).toEqual([2.5, 2.5, 2.5, 2.5, 2.5]);
+    const voiceJob = d.jobs.find((j) => j.phase === 'voice')!;
+    const events = (await app.inject({ url: `/api/jobs/${voiceJob.id}/events` })).json();
+    expect(events.some((e: any) => /scene-03 has no audio/.test(e.payload.message ?? ''))).toBe(true);
+
+    const render = d.artifacts.find((a) => a.kind === 'render')!;
+    expect(render.meta).toMatchObject({ transition: 'cut', branding: ['intro 1.0s'] });
+    const info = await probeVideo(render.path);
+    expect(info).toMatchObject({ width: 1080, height: 1920, hasAudio: true });
+    expect(info.duration).toBeCloseTo(13.5, 0); // 1s intro + 5 × 2.5s
+  }, 180000);
 });

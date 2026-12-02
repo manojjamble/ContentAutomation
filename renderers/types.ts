@@ -38,6 +38,7 @@ export interface AssembleContext {
   renderComposition: (compositionId: string, props: Record<string, unknown>, out: string) => Promise<void>;
   /** Run ffmpeg (cancellable with the job). */
   ff: Ff;
+  probe: (file: string) => Promise<{ width: number; height: number; duration: number; hasAudio: boolean }>;
   /** Background music for this video (picked from the channel's music folder), or null. */
   musicFile: string | null;
   options: { musicVolumeDb: number; exportBothAspects: boolean };
@@ -49,9 +50,17 @@ export interface AssembleResult {
   meta: Record<string, unknown>;
 }
 
+export interface AudioPlan {
+  /** Where the spoken track comes from: TTS of the script, or the supplied clips' own audio (Veo dialogue). */
+  speech: 'tts' | 'clips';
+  /** What sets each scene's length: the speech, or the supplied clip (speech longer than a clip extends it). */
+  timing: 'speech' | 'clips';
+}
+
 export interface Renderer {
   type: VideoType;
   label: string;
+  audio?: AudioPlan; // default { speech: 'tts', timing: 'speech' }
   plan(ctx: PlanContext): RequiredAsset[];
   /** Agent used during assembly (e.g. remotion-composer); omitted = no agent. */
   assemblerAgent?: string;

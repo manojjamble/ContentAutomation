@@ -31,3 +31,16 @@ export async function withWorkDir<T>(ctx: AssembleContext, fn: (dir: string) => 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+/** Optional channel branding clip: data/channels/<slug>/brand/intro.mp4 or outro.mp4 (mov/webm also accepted). */
+export function brandClip(channelDir: string, which: 'intro' | 'outro'): string | null {
+  const dir = path.join(channelDir, 'brand');
+  if (!fs.existsSync(dir)) return null;
+  const f = fs.readdirSync(dir).find((x) => new RegExp(`^${which}\\.(mp4|mov|webm)$`, 'i').test(x));
+  return f ? path.join(dir, f) : null;
+}
+
+export function shiftCaptions<T extends { start: number; end: number; words: { start: number; end: number }[] }>(segs: T[], by: number): T[] {
+  if (!by) return segs;
+  return segs.map((s) => ({ ...s, start: s.start + by, end: s.end + by, words: s.words.map((w) => ({ ...w, start: w.start + by, end: w.end + by })) }));
+}

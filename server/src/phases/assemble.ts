@@ -84,6 +84,7 @@ export function assembleHandler(deps: Deps): PhaseHandler {
             },
           }),
         ff: (args, cwd) => run(bins.ffmpeg(), args, { signal, cwd }),
+        probe: probeVideo,
         musicFile: pickMusic(deps.channelDir(ch.slug), video.id),
         options: { musicVolumeDb: settings.musicVolumeDb, exportBothAspects: settings.exportBothAspects },
       };

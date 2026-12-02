@@ -172,7 +172,7 @@ describe('M5 pipeline: voice → captions → render (remotion-only)', () => {
 
   it('refuses assembly for renderers that cannot assemble yet', async () => {
     await setup(fakeCompositions);
-    const v = (await post('/api/channels/nani-ki-kahaniyan/videos', { topic: 'x' })).json();
+    const v = (await post('/api/channels/nani-ki-kahaniyan/videos', { topic: 'x', video_type: 'cinematic' })).json();
     db.prepare(`UPDATE videos SET status='VOICED' WHERE id=?`).run(v.id);
     expect((await detail(v.id)).actions.find((a) => a.phase === 'assemble')).toMatchObject({ available: false });
     expect((await post(`/api/videos/${v.id}/phases/assemble/run`)).statusCode).toBe(501);
