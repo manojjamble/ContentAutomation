@@ -5,7 +5,10 @@ import type {
   ChannelSummary,
   Job,
   JobEvent,
+  NeedsActionItem,
   Settings,
+  Video,
+  VideoDetail,
 } from '../../shared/types.ts';
 
 export class HttpError extends Error {
@@ -60,6 +63,20 @@ export const api = {
     cancel: (id: string) => post<Job>(`/api/jobs/${id}/cancel`),
     retry: (id: string) => post<Job>(`/api/jobs/${id}/retry`),
   },
+  videos: {
+    list: (channel: string | number) => request<Video[]>(`/api/channels/${channel}/videos`),
+    create: (channel: string | number, body: Record<string, unknown>) => post<Video>(`/api/channels/${channel}/videos`, body),
+    get: (id: string) => request<VideoDetail>(`/api/videos/${id}`),
+    update: (id: string, patch: Partial<Pick<Video, 'title' | 'topic' | 'video_type' | 'format' | 'scheduled_at'>>) =>
+      request<VideoDetail>(`/api/videos/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+    remove: (id: string) => request<void>(`/api/videos/${id}`, { method: 'DELETE' }),
+    runPhase: (id: string, phase: string, notes?: string) => post<Job>(`/api/videos/${id}/phases/${phase}/run`, { notes }),
+    review: (id: string) => post<Job>(`/api/videos/${id}/review`),
+    approve: (id: string, artifactId: number) => post(`/api/videos/${id}/artifacts/${artifactId}/approve`),
+    reject: (id: string, artifactId: number, notes: string) => post(`/api/videos/${id}/artifacts/${artifactId}/reject`, { notes }),
+  },
+  artifactContent: <T,>(id: number) => request<T>(`/api/artifacts/${id}/content`),
+  needsAction: () => request<NeedsActionItem[]>('/api/needs-action'),
   settings: {
     get: () => request<Settings>('/api/settings'),
     update: (patch: Partial<Settings>) =>

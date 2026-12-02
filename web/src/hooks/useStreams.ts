@@ -13,6 +13,9 @@ export function useGlobalJobStream() {
       qc.invalidateQueries({ queryKey: ['jobs'] });
       qc.invalidateQueries({ queryKey: ['channels'] });
       qc.invalidateQueries({ queryKey: ['research'] });
+      qc.invalidateQueries({ queryKey: ['videos'] });
+      qc.invalidateQueries({ queryKey: ['needs-action'] });
+      if (job.video_id) qc.invalidateQueries({ queryKey: ['video', job.video_id] });
     });
     return () => es.close();
   }, [qc]);

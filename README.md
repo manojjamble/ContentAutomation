@@ -19,4 +19,5 @@ On first run the database (`data/channelops.db`) is created and seeded with 3 de
 ## Status
 - [x] M1 Skeleton — Fastify + SQLite + React shell, channels CRUD, seed data
 - [x] M2 Runner — AgentRunner (CLI / SDK / mock), job queue with concurrency limit, topic-researcher, live SSE logs, retry/cancel, Settings
-- [ ] M3 Pipeline · [ ] M4 Assets · [ ] M5 First renderer · [ ] M6 Renderers · [ ] M7 Polish
+- [x] M3 Pipeline — state machine, pick topic → video, script-writer + auto originality review, approve/reject with notes, versioned artifacts, Kanban + video page
+- [ ] M4 Assets · [ ] M5 First renderer · [ ] M6 Renderers · [ ] M7 Polish

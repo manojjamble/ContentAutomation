@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Channel, TopicResearchResult } from '../../../shared/types.ts';
 import { api, errorMessage } from '../api.ts';
 import { useJobStream } from '../hooks/useStreams.ts';
@@ -30,6 +31,21 @@ export function TopicResearchPanel({ channel }: { channel: Channel }) {
   const { events, job: liveJob } = useJobStream(showLive ? latest.id : null);
   const job = liveJob ?? latest;
   const result = data?.latestSuccess?.result as TopicResearchResult | undefined;
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [picking, setPicking] = useState<number | null>(null);
+  const { data: videos = [] } = useQuery({ queryKey: ['videos', channel.slug], queryFn: () => api.videos.list(channel.slug) });
+  const usedBy = (rank: number) =>
+    videos.find((v) => v.topic_brief.researchJobId === data?.latestSuccess?.id && v.topic_brief.rank === rank);
+  const pick = useMutation({
+    mutationFn: (rank: number) => api.videos.create(channel.slug, { researchJobId: data!.latestSuccess!.id, rank }),
+    onMutate: (rank) => setPicking(rank),
+    onSuccess: (v) => {
+      qc.invalidateQueries({ queryKey: ['videos', channel.slug] });
+      navigate(`/videos/${v.id}`);
+    },
+    onSettled: () => setPicking(null),
+  });
 
   return (
     <section className="card space-y-4">
@@ -65,6 +81,7 @@ export function TopicResearchPanel({ channel }: { channel: Channel }) {
                 <th className="py-2 pr-3">Topic</th>
                 <th className="py-2 pr-3">Hook</th>
                 <th className="py-2 pr-3">Angle / evidence</th>
+                <th className="py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800 align-top">
@@ -77,13 +94,23 @@ export function TopicResearchPanel({ channel }: { channel: Channel }) {
                     <div>{t.angle}</div>
                     <div className="mt-1 text-xs text-slate-500">{t.evidence}</div>
                   </td>
+                  <td className="py-2">
+                    {usedBy(t.rank) ? (
+                      <Link to={`/videos/${usedBy(t.rank)!.id}`} className="whitespace-nowrap text-xs text-emerald-400 hover:underline">
+                        ✓ in pipeline →
+                      </Link>
+                    ) : (
+                      <button className="btn-ghost whitespace-nowrap" disabled={pick.isPending} onClick={() => pick.mutate(t.rank)}>
+                        {picking === t.rank ? 'Creating…' : 'Use topic →'}
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-slate-500">
-            Picking a topic to start a video arrives in M3. Saved to {result.topicsPath}
-          </p>
+          {pick.error && <p className="mt-2 text-xs text-red-400">{errorMessage(pick.error)}</p>}
+          <p className="mt-2 text-xs text-slate-500">Saved to {result.topicsPath}</p>
         </div>
       ) : (
         !showLive && <p className="text-sm text-slate-500">No topics yet. Click “Generate topic ideas”.</p>

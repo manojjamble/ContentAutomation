@@ -26,3 +26,8 @@ The agent file holds the role; the per-job prompt (built in `server/src/phases/*
 Runners: `server/src/runner/` (cli = `claude -p` stream-json, sdk, mock). Phases implement `PhaseHandler` and are registered in `server/src/app.ts`.
 Agents write outputs only inside the video's folder they are given, as the file names the phase specifies.
 Agents are config in `main`, not feature branches.
+
+## Pipeline
+- State machine: `server/src/pipeline/stateMachine.ts` (phases + human gates). Service: `server/src/pipeline/service.ts`.
+- To add a phase: write `server/src/phases/<phase>.ts` exporting a `PhaseHandler` (+ a mock output fn), add the agent file, register both in `server/src/app.ts`. The UI picks it up from `actions`.
+- Artifacts are versioned per (video, kind): `<kind>.vN.*` files in the video folder, never overwritten.

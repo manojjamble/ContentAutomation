@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { Channel, ChannelInput } from '../../../shared/types.ts';
 import { api, errorMessage } from '../api.ts';
 import { ChannelForm } from '../components/ChannelForm.tsx';
+import { PipelineBoard } from '../components/PipelineBoard.tsx';
 import { GenerateTopicsButton, TopicResearchPanel } from '../components/TopicResearchPanel.tsx';
 
 export function ChannelPage() {
@@ -35,7 +36,7 @@ export function ChannelPage() {
   if (error || !channel) return <p className="text-red-400">{error ? errorMessage(error) : 'Not found'}</p>;
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="max-w-6xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">{channel.name}</h1>
@@ -44,12 +45,9 @@ export function ChannelPage() {
         <GenerateTopicsButton channel={channel} />
       </div>
 
-      <TopicResearchPanel channel={channel} />
+      <PipelineBoard channel={channel} />
 
-      <section className="card">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">Pipeline</h2>
-        <p className="text-sm text-slate-500">The video Kanban board arrives in M3.</p>
-      </section>
+      <TopicResearchPanel channel={channel} />
 
       <section className="card">
         <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-400">Channel config</h2>

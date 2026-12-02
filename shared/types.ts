@@ -50,16 +50,121 @@ export interface ChannelSummary extends Channel {
   waiting_on_me: number;
 }
 
+export const VIDEO_FORMATS = ['short', 'long'] as const;
+export type VideoFormat = (typeof VIDEO_FORMATS)[number];
+
+/** The researched topic a video was created from (hook/angle/evidence carried into the script prompt). */
+export interface TopicBrief {
+  hook?: string;
+  angle?: string;
+  evidence?: string;
+  researchJobId?: string;
+  rank?: number;
+}
+
 export interface Video {
   id: string;
   channel_id: number;
   title: string;
   topic: string;
   video_type: VideoType;
+  format: VideoFormat;
+  topic_brief: TopicBrief;
   status: VideoStatus;
   current_phase: string | null;
   created_at: string;
   scheduled_at: string | null;
+}
+
+export const ARTIFACT_KINDS = [
+  'topic_list',
+  'script',
+  'review',
+  'asset_prompts',
+  'asset',
+  'voiceover',
+  'captions',
+  'render',
+  'metadata',
+] as const;
+export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
+
+export interface Artifact {
+  id: number;
+  video_id: string;
+  kind: ArtifactKind;
+  path: string;
+  version: number;
+  approved: boolean;
+  rejected: boolean;
+  notes: string | null;
+  meta: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ScriptScene {
+  n: number;
+  duration_sec: number;
+  visual: string;
+  on_screen_text: string;
+  voiceover: string;
+}
+
+export interface Script {
+  title: string;
+  hook: string;
+  format: VideoFormat;
+  duration_sec: number;
+  retention_beats: string[];
+  scenes: ScriptScene[];
+  cta: string;
+}
+
+export interface ReviewIssue {
+  type: string;
+  quote: string;
+  similar_to?: string;
+  rewrite: string;
+}
+
+export interface OriginalityReview {
+  verdict: 'pass' | 'fail';
+  score: number;
+  summary: string;
+  issues: ReviewIssue[];
+}
+
+/** What the dashboard can offer for a video right now (computed by the server state machine). */
+export interface PhaseAction {
+  phase: string;
+  label: string;
+  kind: 'next' | 'rerun';
+  available: boolean; // false = defined but not implemented yet (later milestone)
+}
+
+export interface HumanGate {
+  status: VideoStatus;
+  title: string;
+  callToAction: string;
+}
+
+export interface VideoDetail extends Video {
+  channel_slug: string;
+  channel_name: string;
+  artifacts: Artifact[];
+  jobs: Job[];
+  activeJob: Job | null;
+  actions: PhaseAction[];
+  gate: HumanGate | null;
+}
+
+export interface NeedsActionItem {
+  video_id: string;
+  video_title: string;
+  channel_slug: string;
+  channel_name: string;
+  status: VideoStatus;
+  callToAction: string;
 }
 
 export interface Job {

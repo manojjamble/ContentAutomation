@@ -36,15 +36,24 @@ export class JobRepo {
     return r && toJob(r);
   }
 
-  list(filter: { channelId?: number; status?: JobStatus; phase?: string; limit?: number } = {}): Job[] {
+  list(filter: { channelId?: number; videoId?: string; status?: JobStatus; phase?: string; limit?: number } = {}): Job[] {
     const where: string[] = [];
     const args: unknown[] = [];
     if (filter.channelId !== undefined) (where.push('channel_id = ?'), args.push(filter.channelId));
+    if (filter.videoId !== undefined) (where.push('video_id = ?'), args.push(filter.videoId));
     if (filter.status) (where.push('status = ?'), args.push(filter.status));
     if (filter.phase) (where.push('phase = ?'), args.push(filter.phase));
     const sql = `SELECT * FROM jobs ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
                  ORDER BY created_at DESC, rowid DESC LIMIT ?`;
     return (this.db.prepare(sql).all(...args, filter.limit ?? 100) as JobRow[]).map(toJob);
+  }
+
+  /** Queued or running job for a video, if any. */
+  activeForVideo(videoId: string): Job | undefined {
+    const r = this.db
+      .prepare(`SELECT * FROM jobs WHERE video_id = ? AND status IN ('queued','running') ORDER BY created_at DESC LIMIT 1`)
+      .get(videoId) as JobRow | undefined;
+    return r && toJob(r);
   }
 
   /** Oldest queued job (FIFO). */

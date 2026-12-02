@@ -11,6 +11,8 @@ export interface JobContext {
   runner: AgentRunner;
   emit: (e: RunnerEvent) => void;
   logRaw: (line: string) => void;
+  /** Queue a follow-up job (e.g. script → originality review). */
+  enqueue: JobQueue['enqueue'];
 }
 
 /** A phase knows how to execute one job (build prompt, call runner, store outputs). */
@@ -27,6 +29,8 @@ export interface QueueOptions {
   logDir: string;
   concurrency: () => number; // read on every pump so Settings changes apply live
   runner: () => AgentRunner; // resolved per job so Settings changes apply live
+  onFinished?: (job: Job) => void; // after success/failure/cancel is recorded
+  onEnqueued?: (job: Job) => void;
 }
 
 export class JobQueue {
@@ -53,6 +57,7 @@ export class JobQueue {
     const handler = this.handlers.get(spec.phase);
     if (!handler) throw new Error(`Unknown phase: ${spec.phase}`);
     const job = this.o.repo.create({ ...spec, agent: spec.agent ?? handler.agent });
+    this.o.onEnqueued?.(job);
     this.o.bus.jobUpdated(job);
     queueMicrotask(() => this.pump());
     return job;
@@ -73,6 +78,7 @@ export class JobQueue {
     if (!job) throw Object.assign(new Error('Job not found'), { statusCode: 404 });
     if (job.status === 'queued') {
       const j = this.o.repo.finish(id, 'cancelled', { error: 'Cancelled before start' });
+      this.o.onFinished?.(j);
       this.o.bus.jobUpdated(j);
       return j;
     }
@@ -124,7 +130,7 @@ export class JobQueue {
         if (!handler) throw new Error(`Unknown phase: ${job.phase}`);
         const runner = this.o.runner();
         emit({ type: 'log', level: 'info', message: `Started ${job.agent} via ${runner.kind} runner` });
-        const out = await handler.execute({ job, signal: ac.signal, runner, emit, logRaw });
+        const out = await handler.execute({ job, signal: ac.signal, runner, emit, logRaw, enqueue: (spec) => this.enqueue(spec) });
         if (ac.signal.aborted) throw new Error('Cancelled');
         final = repo.finish(job.id, 'succeeded', { result: out.result, costUsd: out.costUsd });
         emit({ type: 'log', level: 'info', message: 'Job succeeded' });
@@ -136,6 +142,11 @@ export class JobQueue {
       } finally {
         log.end();
         this.running.delete(job.id);
+      }
+      try {
+        this.o.onFinished?.(final);
+      } catch (err) {
+        console.error('onFinished hook failed', err);
       }
       bus.jobUpdated(final);
       this.pump();

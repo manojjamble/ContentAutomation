@@ -4,7 +4,7 @@ import { api } from '../api.ts';
 
 export function OverviewPage() {
   const { data: channels, isLoading, error } = useQuery({ queryKey: ['channels'], queryFn: api.channels.list });
-  const waiting = channels?.filter((c) => c.waiting_on_me > 0) ?? [];
+  const { data: waiting = [] } = useQuery({ queryKey: ['needs-action'], queryFn: api.needsAction });
 
   return (
     <div className="space-y-6">
@@ -21,12 +21,13 @@ export function OverviewPage() {
           <p className="text-sm text-slate-400">Nothing waiting on you.</p>
         ) : (
           <ul className="space-y-1 text-sm">
-            {waiting.map((c) => (
-              <li key={c.id}>
-                <Link to={`/channels/${c.slug}`} className="text-amber-200 hover:underline">
-                  {c.name}
-                </Link>{' '}
-                — {c.waiting_on_me} item(s)
+            {waiting.map((w) => (
+              <li key={w.video_id} className="flex flex-wrap items-baseline gap-2">
+                <span className="rounded bg-amber-900/60 px-1.5 text-xs text-amber-200">{w.callToAction}</span>
+                <Link to={`/videos/${w.video_id}`} className="text-amber-100 hover:underline">
+                  {w.video_title}
+                </Link>
+                <span className="text-xs text-slate-500">{w.channel_name}</span>
               </li>
             ))}
           </ul>

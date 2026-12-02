@@ -77,4 +77,12 @@ export const migrations: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // 003 — video format + topic brief; artifact metadata and review state
+  `
+  ALTER TABLE videos ADD COLUMN format TEXT NOT NULL DEFAULT 'short';
+  ALTER TABLE videos ADD COLUMN topic_brief TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE artifacts ADD COLUMN meta TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE artifacts ADD COLUMN rejected INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE artifacts ADD COLUMN notes TEXT;
+  `,
 ];

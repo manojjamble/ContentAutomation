@@ -40,3 +40,21 @@ Docs checked on 2026-12-02: code.claude.com/docs/en/{cli-reference, agent-sdk/ty
 | 25 | Global SSE `/api/stream` broadcasts job status changes; the UI just invalidates TanStack queries. | One mechanism keeps overview, channel and jobs pages fresh. |
 | 26 | Settings (concurrency, runner, model, max turns) stored in a `settings` table, defaults from `.env`. Secrets stay in `.env` only. | Editable from the dashboard without restarts. |
 | 27 | `cost_estimate` = `total_cost_usd` from the result message. | Docs call it an estimate; on a subscription it's notional, still useful for comparing runs. |
+
+## M3 — Pipeline
+
+| # | Decision | Why |
+|---|----------|-----|
+| 28 | State machine lives in `server/src/pipeline/stateMachine.ts` as data: agent **phases** (`script`, `asset_prompts`, `voice`, `assemble`, `qa`, `publish`) with `from` / `produces`, and **human actions** (`approve_script`, `request_assets`, `assets_complete`, `mark_published`). Later milestones only add handlers. | One table to read and test; the UI gets `actions` + `gate` computed by the server. |
+| 29 | **Re-run rule:** a phase can re-run whenever the video is at or past its output status (except PUBLISHED); success rewinds the video to that status and clears approval for that artifact kind. Downstream artifacts are kept but must be redone/re-approved. | Matches "any phase can be re-run" without branching history. |
+| 30 | Picking a topic creates a video in **RESEARCHED** carrying a `topic_brief` (hook/angle/evidence/research job + rank). A video created from a bare title is **IDEA**. | Research is channel-level; the brief feeds the script prompt. |
+| 31 | Added `videos.format` (`short` / `long`, default short). | The product targets short and long videos; the script prompt needs it. |
+| 32 | `originality-reviewer` runs **automatically** after every script version (side phase `review`, doesn't move status). It can also be re-run on its own. Review = artifact kind `review` (added to the kinds list) with `meta.scriptArtifactId`, verdict and score. | You see the review before deciding; nothing is blocked on a fail — approval stays your call. |
+| 33 | Reviewer gets the last 20 scripts of *other* videos on the channel (approved version preferred, else latest) **inlined in the prompt**, compacted to hook/beats/on-screen text/VO/CTA, max 2,500 chars each. | Keeps the agent tool-free (no Read access needed); 20 shorts fit easily. |
+| 34 | `script-writer` and `originality-reviewer` have **no tools** (`tools: ""` → `--tools ""`), model `sonnet`. | Pure writing tasks; cheapest on plan limits. Change `model:` in the agent file if you want opus for scripts. |
+| 35 | Script output is JSON (validated with zod) → `script/script.vN.json` + rendered `script.vN.md` + `prompt.vN.md`. Review → `script/review.vN.json`. | Structured scenes drive later phases (asset prompts, TTS, renderers); markdown is for you. |
+| 36 | **Reject** requires notes; notes are stored on the artifact. The next script run is a *revision*: previous script + its review issues + rejection notes + any notes typed on the run button go into the prompt. | Revisions are targeted instead of starting from scratch. |
+| 37 | Exactly one approved version per (video, kind). Approve moves SCRIPTED → SCRIPT_APPROVED; at SCRIPT_APPROVED you can swap which version is approved. Rejecting the approved version moves back to SCRIPTED. | Simple, explicit gate. |
+| 38 | One active job per video (409 otherwise); `videos.current_phase` mirrors the active job via queue hooks. | Prevents overlapping writes to the same video folder. |
+| 39 | Deleting a video removes DB rows only; files under `data/` stay. | Never destroy generated work silently. |
+| 40 | `/api/artifacts/:id/content` only serves files under `DATA_DIR`. | Artifact paths come from the DB; don't let it become a file-read endpoint. |

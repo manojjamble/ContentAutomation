@@ -5,8 +5,7 @@ import type { Channel, TopicResearchResult } from '../../../shared/types.ts';
 import type { DB } from '../db/index.ts';
 import type { PhaseHandler } from '../jobs/queue.ts';
 import { ChannelRepo } from '../repos/channels.ts';
-import { loadAgentDef } from '../runner/agentDefs.ts';
-import type { Settings } from '../../../shared/types.ts';
+import { extractJson, runJobAgent, type PhaseDeps } from './common.ts';
 
 export const AGENT = 'topic-researcher';
 
@@ -48,56 +47,32 @@ Reply with ONLY one JSON object in a \`\`\`json fenced block, no other prose aft
 Exactly 10 topics, rank 1 = strongest. Write titles and hooks in the channel language (${ch.language}).`;
 }
 
-/** Extract the JSON payload from the agent's final message. Prefers the last ```json block. */
+/** Extract the JSON payload from the agent's final message. */
 export function parseTopics(text: string) {
-  const fences = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((m) => m[1]);
-  const candidates = fences.length ? fences.reverse() : [text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)];
-  let lastErr: unknown;
-  for (const c of candidates) {
-    try {
-      const parsed = outputSchema.parse(JSON.parse(c));
-      return parsed.topics.sort((a, b) => a.rank - b.rank);
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  throw new Error(`Could not parse topics JSON from agent output: ${(lastErr as Error)?.message ?? 'no JSON found'}`);
+  return extractJson(text, outputSchema, 'topics').topics.sort((a, b) => a.rank - b.rank);
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
-export function topicResearchHandler(deps: {
+export function topicResearchHandler(deps: PhaseDeps & {
   db: DB;
-  agentsDir: string;
   researchDir: (slug: string, jobId: string) => string;
-  settings: () => Settings;
 }): PhaseHandler {
   const channels = new ChannelRepo(deps.db);
   return {
     phase: 'research',
     agent: AGENT,
-    async execute({ job, runner, signal, emit, logRaw }) {
+    async execute(ctx) {
+      const { job, emit } = ctx;
       const ch = channels.get(job.channel_id ?? -1);
       if (!ch) throw new Error(`Channel ${job.channel_id} not found`);
-      const agent = loadAgentDef(deps.agentsDir, job.agent);
       const used = usedTopics(deps.db, ch.id);
       const dir = deps.researchDir(ch.slug, job.id);
       fs.mkdirSync(dir, { recursive: true });
       const prompt = buildPrompt(ch, used);
       fs.writeFileSync(path.join(dir, 'prompt.md'), prompt);
 
-      const s = deps.settings();
-      const res = await runner.run({
-        agent,
-        prompt,
-        cwd: dir,
-        signal,
-        model: s.model || undefined,
-        maxTurns: s.maxTurns || undefined,
-        onEvent: emit,
-        onRaw: logRaw,
-      });
-      if (!res.ok) throw new Error(res.error ?? 'Agent failed');
+      const res = await runJobAgent(ctx, deps, prompt, dir);
 
       const parsed = parseTopics(res.text);
       const usedSet = new Set(used.map(norm));

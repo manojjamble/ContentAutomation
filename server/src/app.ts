@@ -7,7 +7,13 @@ import { Bus } from './jobs/bus.ts';
 import { JobQueue } from './jobs/queue.ts';
 import { JobRepo } from './jobs/repo.ts';
 import { paths } from './paths.ts';
+import { mockReview, reviewHandler } from './phases/review.ts';
+import { mockScript, scriptHandler } from './phases/script.ts';
 import { mockTopics, topicResearchHandler } from './phases/topicResearch.ts';
+import { PipelineService } from './pipeline/service.ts';
+import { ArtifactRepo } from './repos/artifacts.ts';
+import { VideoRepo } from './repos/videos.ts';
+import { videoRoutes } from './routes/videos.ts';
 import { ChannelRepo } from './repos/channels.ts';
 import { channelRoutes, isZodError } from './routes/channels.ts';
 import { jobRoutes } from './routes/jobs.ts';
@@ -24,6 +30,8 @@ export interface AppOptions {
   runners?: Partial<Record<RunnerKind, AgentRunner>>; // test overrides
   logDir?: string;
   researchDir?: (slug: string, jobId: string) => string;
+  videoDir?: (slug: string, videoId: string) => string;
+  dataDir?: string; // artifact files are only served from under here
   agentsDir?: string;
 }
 
@@ -45,7 +53,29 @@ export async function buildApp(o: AppOptions) {
   const bus = new Bus();
   const settings = new SettingsStore(db);
   const agentsDir = o.agentsDir ?? config.agentsDir;
-  const runners = { ...createRunners({ 'topic-researcher': mockTopics }), ...o.runners };
+  const videos = new VideoRepo(db);
+  const artifacts = new ArtifactRepo(db);
+  const videoDir = o.videoDir ?? paths.video;
+  const runners = {
+    ...createRunners({ 'topic-researcher': mockTopics, 'script-writer': mockScript, 'originality-reviewer': mockReview }),
+    ...o.runners,
+  };
+  const phaseDeps = { agentsDir, settings: () => settings.get() };
+  const handlers = [
+    topicResearchHandler({ db, researchDir: o.researchDir ?? paths.research, ...phaseDeps }),
+    scriptHandler({ videos, channels, artifacts, videoDir, ...phaseDeps }),
+    reviewHandler({ videos, channels, artifacts, ...phaseDeps }),
+  ];
+  // Pipeline phases (from the state machine) that have a handler; 'research'/'review' are side phases.
+  const service: PipelineService = new PipelineService({
+    videos,
+    channels,
+    artifacts,
+    jobs,
+    queue: () => queue,
+    videoDir,
+    implementedPhases: new Set(handlers.map((h) => h.phase)),
+  });
 
   const queue = new JobQueue({
     repo: jobs,
@@ -53,14 +83,9 @@ export async function buildApp(o: AppOptions) {
     logDir: o.logDir ?? paths.logs(),
     concurrency: () => settings.get().agentConcurrency,
     runner: () => runners[settings.get().runner],
-    handlers: [
-      topicResearchHandler({
-        db,
-        agentsDir,
-        researchDir: o.researchDir ?? paths.research,
-        settings: () => settings.get(),
-      }),
-    ],
+    handlers,
+    onEnqueued: (job) => service.onJobEnqueued(job),
+    onFinished: (job) => service.onJobFinished(job),
   });
 
   app.addHook('onClose', async () => queue.shutdown());
@@ -69,6 +94,7 @@ export async function buildApp(o: AppOptions) {
   await app.register(channelRoutes, { repo: channels });
   await app.register(jobRoutes, { repo: jobs, queue, bus });
   await app.register(researchRoutes, { channels, jobs, queue });
+  await app.register(videoRoutes, { service, videos, channels, artifacts, dataDir: o.dataDir });
   await app.register(settingsRoutes, { store: settings, agentsDir, onChange: () => queue.pump() });
 
   if (o.webDist && fs.existsSync(o.webDist)) {
