@@ -29,5 +29,5 @@ On first run the database (`data/channelops.db`) is created and seeded with 3 de
 - [x] M3 Pipeline — state machine, pick topic → video, script-writer + auto originality review, approve/reject with notes, versioned artifacts, Kanban + video page
 - [x] M4 Assets — asset-prompt-writer with channel style sheet, copy-ready prompts, drag-drop + watched inbox with validation, WAITING_ASSETS gate
 - [x] M5 First renderer — remotion-only: TTS voice → Whisper captions → remotion-composer scene specs → Remotion render → mp4 with loudness-normalised voice
-- [ ] M6 More renderers
+- [x] M6 More renderers — image-voice (Ken Burns), character-speaking (Veo dialogue, intro/outro), cinematic (ambient + narration); music ducking; 9:16 + 16:9 exports
 - [ ] M7 Polish

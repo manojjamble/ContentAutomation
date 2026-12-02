@@ -156,4 +156,38 @@ describe('M6 renderers (real ffmpeg)', () => {
     expect(info).toMatchObject({ width: 1080, height: 1920, hasAudio: true });
     expect(info.duration).toBeCloseTo(13.5, 0); // 1s intro + 5 × 2.5s
   }, 180000);
+
+  it('cinematic: clip-timed Veo clips, TTS narration over ambient bed, crossfades, held frame for long lines', async () => {
+    await setup();
+    const v = (await post('/api/channels/tiny-history/videos', { topic: 'Pompeii', video_type: 'cinematic' })).json();
+    await post(`/api/videos/${v.id}/phases/script/run`);
+    await queue.idle();
+    const s = (await detail(v.id)).artifacts.find((a) => a.kind === 'script')!;
+    await post(`/api/videos/${v.id}/artifacts/${s.id}/approve`);
+    await post(`/api/videos/${v.id}/phases/asset_prompts/run`);
+    await queue.idle();
+    const inboxDir = inbox.status(v.id).inboxDir;
+    for (let n = 1; n <= 5; n++) {
+      const dur = n === 2 ? '1' : '3'; // scene 2's narration (~1.5s) is longer than its clip
+      await ff(['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=24', '-f', 'lavfi', '-i', 'anoisesrc=a=0.05', '-t', dur, '-pix_fmt', 'yuv420p', '-shortest', path.join(inboxDir, `scene-0${n}.mp4`)]);
+    }
+    await inbox.process(v.id);
+    expect((await detail(v.id)).status).toBe('ASSETS_READY');
+
+    const d = await voiceAndAssemble(v.id);
+    const voice = d.artifacts.find((a) => a.kind === 'voiceover')!;
+    const slots = (voice.meta.timeline as { durationSec: number; speechSec: number }[]);
+    expect(voice.meta.provider).toBe('silent');
+    expect(slots.map((t) => t.durationSec)).toEqual([3, +(slots[1].speechSec + 0.2).toFixed(3), 3, 3, 3]);
+    expect(slots[1].durationSec).toBeGreaterThan(1);
+
+    const render = d.artifacts.find((a) => a.kind === 'render')!;
+    expect(render.meta).toMatchObject({ transition: 'fade 0.5s', ambientClips: 5 });
+    const info = await probeVideo(render.path);
+    expect(info).toMatchObject({ width: 1080, height: 1920, hasAudio: true }); // 16:9 clips cover-cropped into a short
+    expect(info.duration).toBeCloseTo(Number(voice.meta.totalSec), 0);
+    const assembleJob = d.jobs.find((j) => j.phase === 'assemble')!;
+    const events = (await app.inject({ url: `/api/jobs/${assembleJob.id}/events` })).json();
+    expect(events.some((e: any) => /last frame held/.test(e.payload.message ?? ''))).toBe(true);
+  }, 180000);
 });

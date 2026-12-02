@@ -1,7 +1,8 @@
 import path from 'node:path';
-import { concatAudio, mixAudio, stereoTrack } from '../ffmpeg/audio.ts';
+import { mixAudio } from '../ffmpeg/audio.ts';
+import { withBranding } from '../ffmpeg/branding.ts';
 import { stitch, videoClip } from '../ffmpeg/clips.ts';
-import { brandClip, channelAccent, findReady, shiftCaptions, withWorkDir } from '../ffmpeg/common.ts';
+import { channelAccent, findReady, shiftCaptions, withWorkDir } from '../ffmpeg/common.ts';
 import { encodeOutputs } from '../ffmpeg/outputs.ts';
 import { DIMS, type Aspect } from '../ffmpeg/types.ts';
 import { aspectFor, sceneId, type AssembleContext, type AssembleResult } from '../types.ts';
@@ -30,34 +31,7 @@ export async function assembleCharacterSpeaking(ctx: AssembleContext): Promise<A
     await mixAudio(ctx.ff, { voice: ctx.voiceFile, out: mainAudio, duration: total, music: ctx.musicFile, musicDb: ctx.options.musicVolumeDb });
 
     // Branding: intro/outro keep their own audio; music and captions cover the main part only.
-    const videoParts: string[] = [];
-    const audioParts: string[] = [];
-    let introSec = 0;
-    const used: string[] = [];
-    for (const which of ['intro', 'main', 'outro'] as const) {
-      if (which === 'main') {
-        videoParts.push(main);
-        audioParts.push(mainAudio);
-        continue;
-      }
-      const src = brandClip(ctx.channelDir, which);
-      if (!src) continue;
-      const info = await ctx.probe(src);
-      const v = path.join(work, `${which}.mp4`);
-      const a = path.join(work, `${which}.wav`);
-      await videoClip(ctx.ff, { file: src, out: v, width, height, duration: info.duration });
-      await stereoTrack(ctx.ff, { file: src, out: a, duration: info.duration, hasAudio: info.hasAudio });
-      videoParts.push(v);
-      audioParts.push(a);
-      if (which === 'intro') introSec = info.duration;
-      used.push(`${which} ${info.duration.toFixed(1)}s`);
-    }
-    if (used.length) ctx.log('info', `Branding: ${used.join(', ')}`);
-
-    const master = path.join(work, 'master.mp4');
-    const audio = path.join(work, 'audio.wav');
-    await stitch(ctx.ff, { clips: videoParts, slots: [], out: master, fade: 0, workDir: work });
-    await concatAudio(ctx.ff, audioParts, audio);
+    const { master, audio, introSec, used } = await withBranding(ctx, { work, main, mainAudio, width, height });
 
     ctx.log('info', `Encoding ${ctx.options.exportBothAspects ? '9:16 + 16:9' : native} with burned-in captions…`);
     const outputs = await encodeOutputs(ctx.ff, {
