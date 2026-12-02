@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { VIDEO_FORMATS, VIDEO_STATUSES, VIDEO_TYPES, type VideoDetail } from '../../../shared/types.ts';
 import { api, errorMessage } from '../api.ts';
+import { AssetsPanel } from '../components/AssetsPanel.tsx';
 import { JobActions, JobLog, StatusBadge } from '../components/JobBits.tsx';
 import { HUMAN_GATES, STATUS_LABEL } from '../components/PipelineBoard.tsx';
 import { ScriptPanel } from '../components/ScriptPanel.tsx';
@@ -170,6 +171,7 @@ export function VideoPage() {
 
       <Stepper video={video} />
       <ActionPanel video={video} />
+      <AssetsPanel video={video} />
       <ScriptPanel video={video} />
 
       <section className="card">

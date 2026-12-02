@@ -3,6 +3,8 @@ import type {
   Channel,
   ChannelInput,
   ChannelSummary,
+  AssetStatus,
+  InboxProblem,
   Job,
   JobEvent,
   NeedsActionItem,
@@ -20,7 +22,8 @@ export class HttpError extends Error {
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
-    headers: init?.body ? { 'content-type': 'application/json', ...init.headers } : init?.headers,
+    headers:
+      init?.body && !(init.body instanceof FormData) ? { 'content-type': 'application/json', ...init.headers } : init?.headers,
   });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({ error: res.statusText }));
@@ -74,6 +77,22 @@ export const api = {
     review: (id: string) => post<Job>(`/api/videos/${id}/review`),
     approve: (id: string, artifactId: number) => post(`/api/videos/${id}/artifacts/${artifactId}/approve`),
     reject: (id: string, artifactId: number, notes: string) => post(`/api/videos/${id}/artifacts/${artifactId}/reject`, { notes }),
+  },
+  assets: {
+    status: (id: string) => request<AssetStatus>(`/api/videos/${id}/assets`),
+    upload: async (id: string, files: File[]) => {
+      const form = new FormData();
+      files.forEach((f) => form.append('files', f, f.name));
+      return request<{ saved: string[]; accepted: { file: string; id: string; warnings: string[] }[]; problems: InboxProblem[]; status: AssetStatus }>(
+        `/api/videos/${id}/assets`,
+        { method: 'POST', body: form },
+      );
+    },
+    rescan: (id: string) => post<{ status: AssetStatus }>(`/api/videos/${id}/assets/rescan`),
+    removeInbox: (id: string, file: string) =>
+      request<void>(`/api/videos/${id}/assets/inbox/${encodeURIComponent(file)}`, { method: 'DELETE' }),
+    fileUrl: (id: string, file: string, bust?: number) =>
+      `/api/videos/${id}/assets/ready/${encodeURIComponent(file)}${bust ? `?v=${bust}` : ''}`,
   },
   artifactContent: <T,>(id: number) => request<T>(`/api/artifacts/${id}/content`),
   needsAction: () => request<NeedsActionItem[]>('/api/needs-action'),

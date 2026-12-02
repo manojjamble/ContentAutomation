@@ -12,6 +12,14 @@ export class Bus {
     this.ee.emit('job', job);
     this.ee.emit(`job:${job.id}`, job);
   }
+  /** A video changed outside a job (e.g. assets accepted from the inbox). */
+  videoUpdated(videoId: string) {
+    this.ee.emit('video', videoId);
+  }
+  onVideo(fn: (videoId: string) => void) {
+    this.ee.on('video', fn);
+    return () => this.ee.off('video', fn);
+  }
   onJobEvent(jobId: string, fn: (e: JobEvent) => void) {
     this.ee.on(`event:${jobId}`, fn);
     return () => this.ee.off(`event:${jobId}`, fn);

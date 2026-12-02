@@ -158,6 +158,62 @@ export interface VideoDetail extends Video {
   gate: HumanGate | null;
 }
 
+export type AssetMediaKind = 'video' | 'image';
+export type AssetSource = 'veo' | 'flow';
+
+/** One file the human must supply, as planned by the video type's renderer. */
+export interface RequiredAsset {
+  id: string; // canonical file stem, e.g. "scene-01"
+  scene: number;
+  kind: AssetMediaKind;
+  source: AssetSource;
+  duration_sec: number;
+  aspect: '9:16' | '16:9';
+  extensions: string[]; // accepted, lowercase, without dot
+  description: string; // from the script scene (visual)
+}
+
+export interface AssetPrompt extends RequiredAsset {
+  prompt: string;
+  negative_prompt?: string;
+  notes?: string;
+}
+
+export interface StyleSheet {
+  look: string;
+  palette?: string;
+  characters: { name: string; description: string }[];
+}
+
+export interface AssetPromptsDoc {
+  scriptArtifactId: number;
+  scriptVersion: number;
+  style_sheet: StyleSheet;
+  assets: AssetPrompt[];
+}
+
+export interface ReadyAsset {
+  id: string;
+  file: string; // file name inside assets/ready
+  bytes: number;
+  artifactId: number;
+  warnings: string[];
+}
+
+export interface InboxProblem {
+  file: string;
+  error: string;
+}
+
+export interface AssetStatus {
+  required: AssetPrompt[]; // from latest asset_prompts artifact ([] if none)
+  ready: ReadyAsset[];
+  missing: string[];
+  inbox: InboxProblem[]; // files still in the inbox and why they weren't accepted
+  promptsArtifactId: number | null;
+  inboxDir: string; // absolute path — you can also drop files here directly
+}
+
 export interface NeedsActionItem {
   video_id: string;
   video_title: string;

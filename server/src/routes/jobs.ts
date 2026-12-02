@@ -55,9 +55,12 @@ export async function jobRoutes(app: FastifyInstance, o: { repo: JobRepo; queue:
 
   /** Global feed of job status changes (drives list refreshes across the dashboard). */
   app.get('/api/stream', async (req, reply) => {
-    let off = () => {};
-    const sse = openSse(req, reply, () => off());
-    off = bus.onJob((j) => sse.send('job', j));
+    const offs: (() => void)[] = [];
+    const sse = openSse(req, reply, () => offs.forEach((f) => f()));
+    offs.push(
+      bus.onJob((j) => sse.send('job', j)),
+      bus.onVideo((videoId) => sse.send('video', { videoId })),
+    );
     sse.send('hello', { ok: true });
   });
 

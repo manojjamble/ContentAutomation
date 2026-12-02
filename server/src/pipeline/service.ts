@@ -53,6 +53,8 @@ interface Deps {
   queue: () => JobQueue;
   videoDir: (slug: string, videoId: string) => string;
   implementedPhases: Set<string>;
+  /** Dynamic call-to-action for the WAITING_ASSETS gate ("Drop 6 Veo clips named scene-01..06 …"). */
+  assetGate?: (videoId: string) => string | null;
 }
 
 export class PipelineService {
@@ -102,7 +104,7 @@ export class PipelineService {
       jobs: this.d.jobs.list({ videoId: id, limit: 50 }),
       activeJob: this.d.jobs.activeForVideo(id) ?? null,
       actions: actionsFor(v.status, this.d.implementedPhases),
-      gate: gateFor(v.status),
+      gate: this.gate(v.id, v.status),
     };
   }
 
@@ -157,7 +159,7 @@ export class PipelineService {
         channel_slug: v.channel_slug,
         channel_name: v.channel_name,
         status: v.status,
-        callToAction: gateFor(v.status)!.title,
+        callToAction: v.status === 'WAITING_ASSETS' ? (this.d.assetGate?.(v.id) ?? gateFor(v.status)!.title) : gateFor(v.status)!.title,
       }));
   }
 
@@ -169,6 +171,12 @@ export class PipelineService {
     if (!job.video_id) return;
     const active = this.d.jobs.activeForVideo(job.video_id);
     this.d.videos.update(job.video_id, { current_phase: active?.phase ?? null });
+  }
+
+  private gate(videoId: string, status: VideoDetail['status']) {
+    const g = gateFor(status);
+    if (g && status === 'WAITING_ASSETS') g.callToAction = this.d.assetGate?.(videoId) ?? g.callToAction;
+    return g;
   }
 
   private assertIdle(videoId: string) {

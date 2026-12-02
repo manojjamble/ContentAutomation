@@ -7,7 +7,10 @@ import { Bus } from './jobs/bus.ts';
 import { JobQueue } from './jobs/queue.ts';
 import { JobRepo } from './jobs/repo.ts';
 import { paths } from './paths.ts';
+import { AssetInbox } from './assets/inbox.ts';
+import { assetPromptsHandler, mockAssetPrompts } from './phases/assetPrompts.ts';
 import { mockReview, reviewHandler } from './phases/review.ts';
+import { assetRoutes } from './routes/assets.ts';
 import { mockScript, scriptHandler } from './phases/script.ts';
 import { mockTopics, topicResearchHandler } from './phases/topicResearch.ts';
 import { PipelineService } from './pipeline/service.ts';
@@ -31,6 +34,8 @@ export interface AppOptions {
   logDir?: string;
   researchDir?: (slug: string, jobId: string) => string;
   videoDir?: (slug: string, videoId: string) => string;
+  channelDir?: (slug: string) => string;
+  probe?: ConstructorParameters<typeof AssetInbox>[0]['probe'];
   dataDir?: string; // artifact files are only served from under here
   agentsDir?: string;
 }
@@ -57,14 +62,21 @@ export async function buildApp(o: AppOptions) {
   const artifacts = new ArtifactRepo(db);
   const videoDir = o.videoDir ?? paths.video;
   const runners = {
-    ...createRunners({ 'topic-researcher': mockTopics, 'script-writer': mockScript, 'originality-reviewer': mockReview }),
+    ...createRunners({
+      'topic-researcher': mockTopics,
+      'script-writer': mockScript,
+      'originality-reviewer': mockReview,
+      'asset-prompt-writer': mockAssetPrompts,
+    }),
     ...o.runners,
   };
   const phaseDeps = { agentsDir, settings: () => settings.get() };
+  const inbox = new AssetInbox({ videos, channels, artifacts, bus, videoDir, probe: o.probe });
   const handlers = [
     topicResearchHandler({ db, researchDir: o.researchDir ?? paths.research, ...phaseDeps }),
     scriptHandler({ videos, channels, artifacts, videoDir, ...phaseDeps }),
     reviewHandler({ videos, channels, artifacts, ...phaseDeps }),
+    assetPromptsHandler({ videos, channels, artifacts, inbox, videoDir, channelDir: o.channelDir ?? paths.channel, ...phaseDeps }),
   ];
   // Pipeline phases (from the state machine) that have a handler; 'research'/'review' are side phases.
   const service: PipelineService = new PipelineService({
@@ -75,6 +87,16 @@ export async function buildApp(o: AppOptions) {
     queue: () => queue,
     videoDir,
     implementedPhases: new Set(handlers.map((h) => h.phase)),
+    assetGate: (videoId) => {
+      const st = inbox.status(videoId);
+      if (!st.required.length) return null;
+      const veo = st.required.filter((r) => r.source === 'veo').length;
+      const flow = st.required.length - veo;
+      const what = [veo && `${veo} Veo clip${veo > 1 ? 's' : ''}`, flow && `${flow} Flow image${flow > 1 ? 's' : ''}`].filter(Boolean).join(' + ');
+      const ids = st.required.map((r) => r.id);
+      const names = ids.length > 1 ? `${ids[0]}..${ids[ids.length - 1].replace('scene-', '')}` : ids[0];
+      return `Drop ${what} named ${names} — ${st.ready.length}/${st.required.length} ready${st.missing.length ? `, missing ${st.missing.join(', ')}` : ''}.`;
+    },
   });
 
   const queue = new JobQueue({
@@ -88,13 +110,17 @@ export async function buildApp(o: AppOptions) {
     onFinished: (job) => service.onJobFinished(job),
   });
 
-  app.addHook('onClose', async () => queue.shutdown());
+  app.addHook('onClose', async () => {
+    await inbox.stop();
+    await queue.shutdown();
+  });
 
   app.get('/api/health', async () => ({ ok: true }));
   await app.register(channelRoutes, { repo: channels });
   await app.register(jobRoutes, { repo: jobs, queue, bus });
   await app.register(researchRoutes, { channels, jobs, queue });
   await app.register(videoRoutes, { service, videos, channels, artifacts, dataDir: o.dataDir });
+  await app.register(assetRoutes, { inbox, videos });
   await app.register(settingsRoutes, { store: settings, agentsDir, onChange: () => queue.pump() });
 
   if (o.webDist && fs.existsSync(o.webDist)) {
@@ -106,5 +132,5 @@ export async function buildApp(o: AppOptions) {
     });
   }
 
-  return { app, queue };
+  return { app, queue, inbox };
 }

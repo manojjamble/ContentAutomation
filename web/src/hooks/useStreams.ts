@@ -15,7 +15,17 @@ export function useGlobalJobStream() {
       qc.invalidateQueries({ queryKey: ['research'] });
       qc.invalidateQueries({ queryKey: ['videos'] });
       qc.invalidateQueries({ queryKey: ['needs-action'] });
-      if (job.video_id) qc.invalidateQueries({ queryKey: ['video', job.video_id] });
+      if (job.video_id) {
+        qc.invalidateQueries({ queryKey: ['video', job.video_id] });
+        qc.invalidateQueries({ queryKey: ['assets', job.video_id] });
+      }
+    });
+    es.addEventListener('video', (msg) => {
+      const { videoId } = JSON.parse((msg as MessageEvent).data) as { videoId: string };
+      qc.invalidateQueries({ queryKey: ['video', videoId] });
+      qc.invalidateQueries({ queryKey: ['assets', videoId] });
+      qc.invalidateQueries({ queryKey: ['videos'] });
+      qc.invalidateQueries({ queryKey: ['needs-action'] });
     });
     return () => es.close();
   }, [qc]);

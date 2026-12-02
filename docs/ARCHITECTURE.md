@@ -18,11 +18,12 @@
 │   │   ├── routes/            # HTTP routes, thin; validate with zod
 │   │   ├── runner/            # M2: AgentRunner interface, SDK + CLI implementations, job queue
 │   │   ├── pipeline/          # M3: state machine, phase definitions
-│   │   └── watcher/           # M4: chokidar asset-inbox watcher
+│   │   ├── assets/            # M4: asset validation + inbox (chokidar watcher)
+│   │   └── phases/            # PhaseHandlers: research, script, review, asset_prompts
 │   └── test/                  # vitest
 ├── web/                       # React + Vite + Tailwind 4 + TanStack Query
 │   └── src/{pages,components,api.ts}
-├── renderers/<type>/          # M5+: pluggable video-type renderers (plan/assemble)
+├── renderers/<type>/          # video-type renderers: plan() (M4), assemble() (M5+)
 ├── plugins/<name>/            # later: phase plugins discovered at startup
 └── data/                      # gitignored: SQLite DB + generated work
     └── channels/<slug>/videos/<video-id>/{research,script,assets/inbox,assets/ready,voice,render,publish}/

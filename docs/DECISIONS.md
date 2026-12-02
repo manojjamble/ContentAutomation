@@ -58,3 +58,19 @@ Docs checked on 2026-12-02: code.claude.com/docs/en/{cli-reference, agent-sdk/ty
 | 38 | One active job per video (409 otherwise); `videos.current_phase` mirrors the active job via queue hooks. | Prevents overlapping writes to the same video folder. |
 | 39 | Deleting a video removes DB rows only; files under `data/` stay. | Never destroy generated work silently. |
 | 40 | `/api/artifacts/:id/content` only serves files under `DATA_DIR`. | Artifact paths come from the DB; don't let it become a file-read endpoint. |
+
+## M4 — Assets + human gate
+
+| # | Decision | Why |
+|---|----------|-----|
+| 41 | Renderers' **`plan()` is implemented now** for all four types (`renderers/<type>/index.ts`); `assemble()` comes in M5/M6. Plans: image-voice → one Flow image per scene; character-speaking / cinematic → one Veo clip per scene (≤ 8s); remotion-only → none. | The inbox needs the required-asset list to validate against; that list belongs to the renderer per the spec. |
+| 42 | Asset ids are `scene-NN` (one per script scene). Names are normalised: `Scene_1.PNG`, `scene 01.png`, `scene-01.png` all → `scene-01`. Accepted: video mp4/mov/webm, image png/jpg/webp. | Forgiving for hand-saved files, strict about what ends up in `ready/`. |
+| 43 | Validation checks **file content (magic bytes)**, not just the extension; empty files rejected. If `ffprobe` is available, orientation/short-clip problems are **warnings** (not rejections). | Catches wrong downloads; aspect issues may be intentional (crop later). |
+| 44 | Accepted files move to `assets/ready/<id>.<ext>`; a replaced file is archived to `assets/ready/.replaced/<timestamp>-<name>` (never overwritten). Each acceptance = an `asset` artifact (`meta.assetId`, original name, bytes, warnings). Rejected files stay in the inbox with a reason; the dashboard can remove them. | History preserved; you always see why a file wasn't taken. |
+| 45 | Two ways in, one code path: **drag-drop upload** (multipart → inbox, temp `.part` name until complete) and the **chokidar watcher** on `data/channels/**/assets/inbox` (`awaitWriteFinish`, also processes files dropped while the server was off). Processing is serialized per video. | Use whichever is handier (Finder or browser). |
+| 46 | `ASSET_PROMPTS_READY` is a pass-through: the asset-prompts phase immediately opens `WAITING_ASSETS`. When every required asset is ready the video moves to `ASSETS_READY` automatically. remotion-only skips the agent and the gate (straight to `ASSETS_READY`). | Fewer clicks; the gate is "drop the files", not "press a button". |
+| 47 | Gate call-to-action is computed: "Drop 5 Flow images named scene-01..05 — 2/5 ready, missing …". Same text in Overview's "Needs your action". | Spec: clear call to action at human gates. |
+| 48 | **Channel style sheet** saved at `data/channels/<slug>/style-sheet.json`, fed back into every asset-prompts run ("reuse exactly, only add characters"). If the agent changes it, the old one is archived with a timestamp. | Consistent characters/look across videos. |
+| 49 | Prompts are written to `assets/prompts.vN.json` + `.md` + numbered copy-ready files `assets/prompts.vN/scene-NN.<veo|flow>.txt`; the dashboard has per-asset and "copy all" buttons. | Spec: numbered files you can copy. |
+| 50 | `asset-prompt-writer`: no tools (same `disallowedTools` pattern), model sonnet; server checks it wrote a prompt for every required id. | Minimal access; fail loudly instead of a silently missing scene. |
+| 51 | Ready assets are served for preview with HTTP Range support; only plain file names inside `assets/ready` are served. | Video seeking in the browser; no path traversal. |

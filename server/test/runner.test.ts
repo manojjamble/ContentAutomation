@@ -21,7 +21,7 @@ describe('agent definitions', () => {
   });
 
   it('tool-less agents grant nothing and deny dangerous tools for interactive use', () => {
-    for (const n of ['script-writer', 'originality-reviewer']) {
+    for (const n of ['script-writer', 'originality-reviewer', 'asset-prompt-writer']) {
       const a = loadAgentDef(path.join(here, '../../.claude/agents'), n);
       expect(a.tools).toEqual([]);
       expect(a.disallowedTools).toEqual(expect.arrayContaining(['Bash', 'Write', 'Edit']));
